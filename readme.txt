@@ -4,7 +4,7 @@ Contributors: rapls
 Tags: chatbot, ai, openai, claude, gemini
 Requires at least: 6.3
 Tested up to: 6.9
-Stable tag: 1.5.6
+Stable tag: 1.5.7
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -16,6 +16,8 @@ AI chatbot for WordPress with OpenAI, Claude, Gemini, and OpenRouter. Site learn
 == Description ==
 
 Rapls AI Chatbot add an AI chatbot to your site with OpenAI, Claude, Gemini, or OpenRouter. Includes site learning, knowledge base, and web search.
+
+👉 **Documentation & Developer's Guide:** [Why I built this plugin and how RAG works](https://raplsworks.com/rapls-ai-chatbot-guide/)
 
 = Key Features =
 
@@ -124,7 +126,7 @@ The free version is fully functional with no artificial limits — you pay only 
 * 10 additional themes, dark mode, voice input/TTS, multimodal
 * Response caching, encryption, audit logs, and more
 
-Learn more at [raplsworks.com](https://raplsworks.com/rapls-ai-chatbot-pro)
+Learn more about Pro features at [raplsworks.com](https://raplsworks.com/rapls-ai-chatbot-pro), or read the [developer's overview](https://raplsworks.com/rapls-ai-chatbot-guide/) for the full context.
 
 
 
@@ -169,6 +171,14 @@ The plugin provides 7 MCP tools: get_site_info, search_content, get_knowledge, m
 
 
 == Frequently Asked Questions ==
+
+= Where can I find detailed documentation? =
+
+A comprehensive developer's guide explains why this plugin was built, how the RAG hybrid search works, setup walkthroughs, and common troubleshooting:
+
+* [Rapls AI Chatbot — Developer's Guide](https://raplsworks.com/rapls-ai-chatbot-guide/)
+* [Source code on GitHub](https://github.com/rapls/rapls-ai-chatbot)
+* [Developer's blog — Rapls Works](https://raplsworks.com/)
 
 = Which AI provider should I choose? =
 
@@ -445,6 +455,10 @@ Release ZIPs are CI-verified for packaging correctness. Report any issues via th
 
 == Changelog ==
 
+= 1.5.7 =
+* Updated: Japanese translations — full-width parentheses replaced with half-width per WordPress Style Guide
+* Updated: Dashboard Docs links and review request banner
+
 = 1.5.6 =
 * Fixed: Response Language setting now works when set to "Site language" — was silently ignored
 * Fixed: AI responses in wrong language when RAG context is in a different language (triple enforcement)
@@ -602,6 +616,9 @@ Release ZIPs are CI-verified for packaging correctness. Report any issues via th
 
 
 == Upgrade Notice ==
+
+= 1.5.7 =
+Translation and UI improvements. Recommended for all users.
 
 = 1.5.6 =
 Response Language setting fix: AI now correctly responds in the configured language. Recommended for all users.
