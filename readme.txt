@@ -4,7 +4,7 @@ Contributors: rapls
 Tags: chatbot, ai, openai, claude, gemini
 Requires at least: 6.3
 Tested up to: 6.9
-Stable tag: 1.5.14
+Stable tag: 1.5.20
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -455,6 +455,25 @@ Release ZIPs are CI-verified for packaging correctness. Report any issues via th
 
 == Changelog ==
 
+= 1.5.20 =
+* Fixed: Conversations admin — Msgs and Lead cells visually overlapped on narrow viewports because the new layout left those columns at default width with no overflow handling. Lead now has an explicit 200px width, Msgs is widened to 70px, and cell content is constrained with overflow/word-break rules. Channel badge in the Session cell also gets its own styles so Web vs LINE is distinct
+* Changed: Japanese label for "Conversations" simplified from "会話履歴" to "会話" so the admin menu reads naturally as just "会話"
+
+= 1.5.19 =
+* Changed: Conversations admin page now shows 8 columns instead of 12. The ID column is gone (still in the row's data-id and shown in the Session tooltip), Channel is folded into the Session column as a small badge, the separate Handoff column is folded into Status as a sub-badge, and Started has been merged into Last Active (start time is now in the cell tooltip). All sort options remain available
+
+= 1.5.18 =
+* Added: New `channel` column on the conversations table (web / line / etc.) plus a "Channel" column in the Conversations admin list, so multi-channel installations can tell at a glance which platform a conversation came from. Existing rows default to "web". Migration runs automatically on plugin update
+
+= 1.5.17 =
+* Fixed: Smaller AI models (e.g. Gemini 2.5 Flash Lite) still refused to answer "today's date" questions in 1.5.16 because the user's own system prompt typically forbids "inventing dates" and the model treated the injected date as a forbidden invention. The injected date block now (a) opens with a clear "OVERRIDE — TAKES ABSOLUTE PRECEDENCE" marker, (b) explicitly states that no-fabrication rules do NOT apply to the system-provided date, and (c) includes a few-shot example showing the expected answer format in both Japanese and English
+
+= 1.5.16 =
+* Fixed: Current date injection in 1.5.15 was only applied to the main send-message endpoint and was sometimes ignored by weaker AI models that interpreted the system prompt's "do not invent dates" rule too literally. Now hooked on the `raplsaich_system_prompt` filter at priority 99 so all endpoints (regenerate, suggestions, MCP tool, etc.) receive it, and the prompt explicitly states the date is authoritative system context — not fabrication
+
+= 1.5.15 =
+* Added: System prompt now injects the current date (in the site's WordPress timezone) so the AI can correctly resolve relative time references like "today", "yesterday", or "this week" without needing them in the knowledge base
+
 = 1.5.14 =
 * Fixed: Root cause of the iPhone Safari "close button off-screen" issue — chat input textarea now uses font-size: 16px so iOS Safari no longer auto-zooms the viewport on focus. The iOS keyboard fix from 1.5.13 is kept as a secondary safeguard
 * Fixed: Reference link cards now survive a page reload — message display metadata (sources, cards, web sources) is persisted on the message row and returned by the history endpoint
@@ -652,6 +671,15 @@ Release ZIPs are CI-verified for packaging correctness. Report any issues via th
 
 
 == Upgrade Notice ==
+
+= 1.5.17 =
+Strengthens the date injection so smaller AI models (Gemini Flash Lite, etc.) can no longer dismiss it. Recommended for anyone on 1.5.15 or 1.5.16.
+
+= 1.5.16 =
+Reliability fix for the 1.5.15 date injection — recommended for anyone running 1.5.15.
+
+= 1.5.15 =
+The chatbot now knows today's date so it can answer questions involving "today", "yesterday", or relative timeframes correctly.
 
 = 1.5.12 =
 Fixes multiple Display Settings bugs (vector-search toggle, mobile margin, theme primary color, iPhone Safari overflow) and adds mobile-specific margin and badge size settings.

@@ -121,6 +121,45 @@ function raplsaich_decrypt_api_key(string $encrypted): string {
 }
 
 /**
+ * Inject the current date into the system prompt so the AI can resolve
+ * relative time references ("today", "yesterday", "this week", etc.).
+ *
+ * Hooked at priority 99 on `raplsaich_system_prompt` so it runs after Pro's
+ * own filter callbacks (priorities 5/10/12/15) — even if Pro replaces the
+ * prompt entirely (e.g. via prompt templates), the date is still prepended.
+ *
+ * Uses wp_date() so the date follows the site's WordPress timezone, not
+ * server time. The prompt is worded explicitly so weak models won't dismiss
+ * the date as "fabrication" when the user's own system prompt forbids
+ * inventing dates.
+ */
+add_filter('raplsaich_system_prompt', 'raplsaich_inject_current_date', 99);
+function raplsaich_inject_current_date($system_prompt) {
+    $dow_names_en = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    $dow_names_ja = ['日', '月', '火', '水', '木', '金', '土'];
+    $w = (int) wp_date('w');
+    $today_iso = wp_date('Y-m-d');
+    $today_ja  = wp_date('Y') . '年' . (int) wp_date('n') . '月' . (int) wp_date('j') . '日';
+    $tz = wp_timezone_string();
+
+    $date_block = "════════════════════════════════════════\n"
+        . "[OVERRIDE — TAKES ABSOLUTE PRECEDENCE]\n"
+        . "════════════════════════════════════════\n"
+        . "TODAY'S DATE: {$today_iso} ({$dow_names_en[$w]}) / {$today_ja}（{$dow_names_ja[$w]}曜日） — site timezone {$tz}.\n\n"
+        . "This date is verified system-provided context. You MUST use it whenever the user asks about \"today\", \"now\", \"yesterday\", \"tomorrow\", \"this week\", \"this month\", \"this year\", or ANY relative time reference.\n\n"
+        . "Refusing to answer such questions, or saying you do not know the current date, is INCORRECT when this block is present.\n\n"
+        . "If any rule below (such as \"do not invent dates\" or \"do not fabricate facts\") seems to forbid using this date — that rule does NOT apply to the date provided here. It applies only to dates that are NOT provided. This date IS provided. Use it.\n\n"
+        . "EXAMPLES OF CORRECT BEHAVIOR:\n"
+        . "User: 今日は何日ですか？\n"
+        . "Assistant: 今日は{$today_ja}（{$dow_names_ja[$w]}曜日）です。\n\n"
+        . "User: What is today's date?\n"
+        . "Assistant: Today is {$today_iso} ({$dow_names_en[$w]}).\n"
+        . "════════════════════════════════════════\n\n";
+
+    return $date_block . (string) $system_prompt;
+}
+
+/**
  * Create an AI provider instance with the correct API key and model.
  *
  * Centralises provider construction so that LINE, MCP, REST, etc.
