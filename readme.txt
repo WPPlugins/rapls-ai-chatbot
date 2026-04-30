@@ -4,20 +4,22 @@ Contributors: rapls
 Tags: chatbot, ai, openai, claude, gemini
 Requires at least: 6.3
 Tested up to: 6.9
-Stable tag: 1.5.21
+Stable tag: 1.6.4
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-AI chatbot for WordPress with OpenAI, Claude, Gemini, and OpenRouter. Site learning, knowledge base, web search, and MCP server.
+AI chatbot for WordPress with OpenAI, Claude, Gemini, and OpenRouter. Site learning, knowledge base, web search, MCP server, and 13-language auto-reply.
 
 
 
 == Description ==
 
-Rapls AI Chatbot add an AI chatbot to your site with OpenAI, Claude, Gemini, or OpenRouter. Includes site learning, knowledge base, and web search.
+Rapls AI Chatbot adds an AI chatbot to your site with OpenAI, Claude, Gemini, or OpenRouter. Includes site learning, knowledge base, web search, and **automatic multilingual replies in 13 languages** — visitors get answered in their browser language without you maintaining a separate translation.
 
-👉 **Documentation & Developer's Guide:** [Why I built this plugin and how RAG works](https://raplsworks.com/rapls-ai-chatbot-guide/)
+This is especially useful for tourism, hospitality, and retail sites that get inquiries in languages they don't have native staff for: a Japanese inn answering visitors in English / Chinese / Korean / Spanish / etc., a tour operator handling questions in the visitor's own language, or a multilingual storefront whose actual support team is one person.
+
+👉 **Documentation & Developer's Guide:** [Why I built this plugin and how RAG works](https://raplsworks.com/plugins/rapls-ai-chatbot/)
 
 = Key Features =
 
@@ -37,7 +39,7 @@ Rapls AI Chatbot add an AI chatbot to your site with OpenAI, Claude, Gemini, or 
 * **6 Built-in Themes** — Default, Simple, Classic, Light, Minimal, Flat
 * **Security** — reCAPTCHA v3, rate limiting, consent mode, Cloudflare support, security diagnostics
 * **Settings Import/Export** — Backup and restore all settings as JSON
-* **Multilingual** — Japanese translation included; welcome messages configurable in 13 languages
+* **Automatic Multilingual Replies (13 languages)** — Auto-detects the visitor's browser language and replies in it. English, Japanese, Chinese, Korean, Spanish, French, German, Portuguese, Italian, Russian, Arabic, Thai, Vietnamese. Welcome messages are also configurable per language. Practical use case: a tourism / hospitality / retail site that doesn't have multilingual staff can still answer foreign visitors in their own language
 
 = Supported AI Models =
 
@@ -126,7 +128,7 @@ The free version is fully functional with no artificial limits — you pay only 
 * 10 additional themes, dark mode, voice input/TTS, multimodal
 * Response caching, encryption, audit logs, and more
 
-Learn more about Pro features at [raplsworks.com](https://raplsworks.com/rapls-ai-chatbot-pro), or read the [developer's overview](https://raplsworks.com/rapls-ai-chatbot-guide/) for the full context.
+Learn more about Pro features at [raplsworks.com](https://raplsworks.com/plugins/rapls-ai-chatbot-pro/), or read the [developer's overview](https://raplsworks.com/plugins/rapls-ai-chatbot/) for the full context.
 
 
 
@@ -176,7 +178,7 @@ The plugin provides 7 MCP tools: get_site_info, search_content, get_knowledge, m
 
 A comprehensive developer's guide explains why this plugin was built, how the RAG hybrid search works, setup walkthroughs, and common troubleshooting:
 
-* [Rapls AI Chatbot — Developer's Guide](https://raplsworks.com/rapls-ai-chatbot-guide/)
+* [Rapls AI Chatbot — Developer's Guide](https://raplsworks.com/plugins/rapls-ai-chatbot/)
 * [Source code on GitHub](https://github.com/rapls/rapls-ai-chatbot)
 * [Developer's blog — Rapls Works](https://raplsworks.com/)
 
@@ -455,6 +457,34 @@ Release ZIPs are CI-verified for packaging correctness. Report any issues via th
 
 == Changelog ==
 
+= 1.6.4 =
+* Added: New "Also show preset buttons under every bot reply" toggle in Chat Settings. When on, the same preset chips re-appear after every AI response — handy for navigation-style bots where visitors hop between common topics. When off (default), behavior is unchanged: chips appear once after the welcome message and disappear after the first user message
+* Added: Stale preset chip cleanup when the visitor sends a message — prevents chips from stacking up across turns in persistent mode
+
+= 1.6.3 =
+* Changed: The "Question sent to the bot" field on each preset question row is now a 2-row textarea (vertically resizable) instead of a single-line input. Long questions like "次回のイベント開催日を教えてください" no longer overflow the visible area in the editor
+
+= 1.6.2 =
+* Added: Preset question buttons — chips shown under the welcome message (configurable on/off in Chat Settings, up to 10 entries). Tapping a chip submits the configured question text. Chips disappear once the user sends their first message. Useful for nudging visitors toward common topics ("Pricing", "Hours", "Staff perks", etc.) without making them type.
+* Added: `preset_index` request param on `/chat` and `metadata.preset_index` on the user message row, so Pro analytics (1.5.0+) can attribute clicks back to a specific preset.
+* Added: Public helper `RAPLSAICH_Admin::sanitize_preset_questions()` so Pro per-bot sanitizers can reuse the validation rules (max 10 rows, label ≤ 40 chars, question ≤ 200 chars, both required).
+
+= 1.6.1 =
+* Changed: Description and feature copy in readme + LP files now lead with the 13-language auto-reply use case (tourism, hospitality, retail sites that get multilingual inquiries without multilingual staff). The feature itself is unchanged
+
+= 1.6.0 =
+* Milestone release consolidating eight patch updates (1.5.15–1.5.22):
+  * Current-date injection so the AI can answer "today / yesterday / this week" questions without manually adding the date to the knowledge base
+  * Robust against weak models (e.g. Gemini Flash Lite) that previously dismissed injected dates as fabrication
+  * `channel` column on conversations + Channel column in the admin Conversations list (Web / LINE)
+  * Conversations admin decluttered from 12 columns to 8, with overlap fixes and CSS for the channel badge
+  * Japanese label for "Conversations" simplified to 会話
+  * `raplsaich_get_max_context_chars()` exposed as a helper so external surfaces (Pro's LINE channel) feed the same volume of knowledge to the model
+  * Plugin home and Pro upgrade links migrated to the new /plugins/ URL structure on raplsworks.com
+
+= 1.5.22 =
+* Changed: Plugin home and Pro upgrade links updated to the new `/plugins/...` URL structure on raplsworks.com (the standalone `rapls-ai-chatbot-guide/` and `rapls-ai-chatbot-pro` pages have moved). Affects the plugin header URI, the dashboard upsell, the Settings banner, and the readme
+
 = 1.5.21 =
 * Changed: The "max RAG context characters" calculation that scales with the configured AI model is now exposed as a public helper (`raplsaich_get_max_context_chars()`) so non-REST surfaces — Pro's LINE channel in particular — can feed the same volume of knowledge to the model. The REST controller's `get_max_context_chars()` method is preserved as a thin wrapper for back-compat
 
@@ -674,6 +704,9 @@ Release ZIPs are CI-verified for packaging correctness. Report any issues via th
 
 
 == Upgrade Notice ==
+
+= 1.6.0 =
+Milestone release: current-date awareness, channel tracking, decluttered Conversations admin, and infrastructure to keep LINE answers in parity with Web. Recommended for everyone.
 
 = 1.5.17 =
 Strengthens the date injection so smaller AI models (Gemini Flash Lite, etc.) can no longer dismiss it. Recommended for anyone on 1.5.15 or 1.5.16.
