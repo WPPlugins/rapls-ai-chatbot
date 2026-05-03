@@ -463,6 +463,21 @@
                 });
             }
 
+            // 新しい会話を始める ボタン — drops the local session, clears
+            // the message stream, and re-renders the welcome message. The
+            // server-side conversation row stays in place (admin can still
+            // inspect it later); only the visitor's client-side context is
+            // reset, which is what they need to test a fresh question.
+            var newConvBtn = this.container.querySelector('.chatbot-new-conversation');
+            if (newConvBtn) {
+                newConvBtn.addEventListener('click', function() {
+                    var msg = (self.config.strings && self.config.strings.confirm_new_conversation)
+                        || 'Start a new conversation? Current chat history will be cleared on this device.';
+                    if (!window.confirm(msg)) return;
+                    self.startNewConversation();
+                });
+            }
+
             // フォーム送信
             if (!this.inputForm || !this.inputTextarea) return;
             this.inputForm.addEventListener('submit', function(e) {
@@ -848,6 +863,34 @@
         /**
          * Show welcome message
          */
+        /**
+         * Drop the visitor's local session and re-render the welcome message.
+         * Useful when the visitor wants to start over without the AI carrying
+         * context from the previous turns. The server-side conversation row
+         * is preserved (admins can still inspect history); we just discard
+         * the client's session id and message stream.
+         */
+        startNewConversation: function() {
+            // Forget the session both in sessionStorage and localStorage so
+            // the next message triggers a fresh /session call.
+            try {
+                raplsaichSsRemove('raplsaich_session');
+                raplsaichSsRemove('raplsaich_session_token');
+                if (typeof window !== 'undefined' && window.localStorage) {
+                    window.localStorage.removeItem('raplsaich_session');
+                    window.localStorage.removeItem('raplsaich_session_token');
+                }
+            } catch (_) { /* storage unavailable — non-fatal */ }
+            this.sessionId = null;
+            this._lastPresetIndex = null;
+            this._hasSentFirstMessage = false;
+            // Clear the message DOM and re-render the welcome message.
+            if (this.messagesEl) {
+                this.messagesEl.innerHTML = '';
+            }
+            this.showWelcomeMessage();
+        },
+
         showWelcomeMessage: function() {
             var welcomeMsg = this.config.welcome_message || 'Hello! How can I help you today?';
 
@@ -899,14 +942,24 @@
             var container = document.createElement('div');
             container.className = 'chatbot-preset-questions';
 
+            // The welcome-message chip set should stay visible after a click
+            // (the visitor may want to tap a different preset later). The
+            // "after-every-bot-reply" persistent rendering still removes the
+            // chips on click — those re-appear automatically on the next
+            // bot reply, so leaving them around just stacks duplicates.
+            var keepOnClick = !this._hasSentFirstMessage;
+
             for (var i = 0; i < presets.length; i++) {
                 (function(item, idx) {
                     var label = (item && item.label) ? String(item.label) : '';
                     if (!label) return;
                     // Hierarchical mode (Pro 1.6.0+): item has a children array.
-                    // Tap reveals the children with a back button to return.
+                    // Tap reveals the children with a back button to return —
+                    // unless there's exactly one child, in which case we
+                    // render the chip as a flat leaf so the visitor doesn't
+                    // need two taps to send a single question.
                     var children = (item && Array.isArray(item.children)) ? item.children : null;
-                    if (children && children.length) {
+                    if (children && children.length > 1) {
                         var groupBtn = document.createElement('button');
                         groupBtn.type = 'button';
                         groupBtn.className = 'chatbot-preset-btn chatbot-preset-btn--group';
@@ -919,18 +972,27 @@
                         return;
                     }
 
-                    // Leaf chip (flat preset, or a child of a group).
-                    var question = (item && item.question) ? String(item.question) : '';
-                    var fixed = (item && item.fixed_response) ? String(item.fixed_response) : '';
+                    // Leaf chip (flat preset, or a one-child group collapsed
+                    // to flat). When the source is a single-child group we
+                    // pull question/fixed from that single child.
+                    var leaf = (children && children.length === 1) ? children[0] : item;
+                    var question = (leaf && leaf.question) ? String(leaf.question) : '';
+                    var fixed = (leaf && leaf.fixed_response) ? String(leaf.fixed_response) : '';
                     if (!question) return;
                     var btn = document.createElement('button');
                     btn.type = 'button';
                     btn.className = 'chatbot-preset-btn';
                     btn.textContent = label;
                     btn.onclick = function() {
-                        // Remove the chips before submitting so they don't
-                        // come back on the next render.
-                        if (container.parentNode) container.parentNode.removeChild(container);
+                        // Mark this chip as visited (greyed out) when we keep
+                        // the container, otherwise tear the whole chip set
+                        // down so it doesn't pile up across turns.
+                        if (keepOnClick) {
+                            btn.classList.add('is-visited');
+                            btn.disabled = false; // still re-tappable
+                        } else if (container.parentNode) {
+                            container.parentNode.removeChild(container);
+                        }
                         if (fixed) {
                             // Canned-reply mode: render the user's question and
                             // the admin-defined reply directly, no AI call,
@@ -1499,14 +1561,29 @@
             // "persistent presets after every bot reply" feature so the
             // initial welcome render doesn't render chips twice.
             if (role === 'user') {
+                var wasFirst = !this._hasSentFirstMessage;
                 this._hasSentFirstMessage = true;
-                // Remove any stale preset chips (welcome chips that the user
-                // ignored, or chips from a previous bot reply) so chips don't
-                // stack between turns when persistent mode is on.
+                // Remove any stale persistent-mode preset chips (chips that
+                // were re-rendered under a previous bot reply). The welcome
+                // chip set, by contrast, is intentionally left in place so
+                // visitors can scroll up and tap a different preset later.
+                // Welcome chips carry no extra modifier class; persistent /
+                // children chips are tagged so we can keep welcome alone.
                 if (this.messagesEl) {
-                    var stale = this.messagesEl.querySelectorAll('.chatbot-preset-questions');
+                    var stale = this.messagesEl.querySelectorAll(
+                        '.chatbot-preset-questions--persistent, .chatbot-preset-questions--children'
+                    );
                     for (var s = 0; s < stale.length; s++) {
                         if (stale[s].parentNode) stale[s].parentNode.removeChild(stale[s]);
+                    }
+                }
+                // Mark welcome chips as "past" once the visitor sends — they
+                // remain visible but get a subtle grey treatment so it's
+                // clear they're an earlier suggestion, not a current prompt.
+                if (wasFirst && this.messagesEl) {
+                    var welcomeChips = this.messagesEl.querySelectorAll('.chatbot-preset-questions');
+                    for (var w = 0; w < welcomeChips.length; w++) {
+                        welcomeChips[w].classList.add('is-past');
                     }
                 }
             }
@@ -1576,7 +1653,7 @@
                     } catch (e) { return; }
                     var linkEl = document.createElement('a');
                     linkEl.href = url;
-                    linkEl.target = '_blank';
+                    linkEl.target = self.config.link_target || '_blank';
                     linkEl.rel = 'noopener noreferrer';
                     linkEl.textContent = url;
                     sourcesEl.appendChild(linkEl);
@@ -1604,7 +1681,7 @@
                     } catch (e) { return; }
                     var linkEl = document.createElement('a');
                     linkEl.href = url;
-                    linkEl.target = '_blank';
+                    linkEl.target = self.config.link_target || '_blank';
                     linkEl.rel = 'noopener noreferrer';
                     linkEl.textContent = title || url;
                     webSourcesEl.appendChild(linkEl);
@@ -1628,7 +1705,7 @@
                     var ccLink = document.createElement('a');
                     ccLink.className = 'chatbot-content-card';
                     ccLink.href = ccUrl;
-                    ccLink.target = '_blank';
+                    ccLink.target = self.config.link_target || '_blank';
                     ccLink.rel = 'noopener noreferrer';
 
                     var ccType = document.createElement('div');
@@ -1669,7 +1746,7 @@
                     var cardLink = document.createElement('a');
                     cardLink.className = 'chatbot-product-card';
                     cardLink.href = card.url;
-                    cardLink.target = '_blank';
+                    cardLink.target = self.config.link_target || '_blank';
                     cardLink.rel = 'noopener noreferrer';
 
                     if (card.image) {
@@ -1755,7 +1832,7 @@
                 if (actionData && actionData.type === 'redirect' && actionData.url) {
                     var actionBtn = document.createElement('a');
                     actionBtn.href = actionData.url;
-                    actionBtn.target = '_blank';
+                    actionBtn.target = self.config.link_target || '_blank';
                     actionBtn.rel = 'noopener noreferrer';
                     actionBtn.className = 'chatbot-action-btn';
                     actionBtn.textContent = actionData.label || ((self.config.strings && self.config.strings.open) || 'Open');
@@ -1769,7 +1846,7 @@
                         } catch (e) { return; }
                         var linkBtn = document.createElement('a');
                         linkBtn.href = link.url;
-                        linkBtn.target = '_blank';
+                        linkBtn.target = self.config.link_target || '_blank';
                         linkBtn.rel = 'noopener noreferrer';
                         linkBtn.className = 'chatbot-action-btn';
                         linkBtn.textContent = link.label;
@@ -1839,10 +1916,18 @@
             // bot reply when the admin has enabled "show after every reply".
             // The welcome-message render in showWelcomeMessage() handles the
             // first appearance; this branch handles every subsequent one.
+            // Tag the container with --persistent so the next user-send sweep
+            // can clean it up without touching the welcome chips.
             if (role === 'bot' && this.config.preset_questions_persistent
                 && this._hasSentFirstMessage
                 && this.config.preset_questions && this.config.preset_questions.length) {
                 this.showPresetQuestions();
+                if (this.messagesEl) {
+                    var fresh = this.messagesEl.querySelectorAll('.chatbot-preset-questions');
+                    if (fresh.length) {
+                        fresh[fresh.length - 1].classList.add('chatbot-preset-questions--persistent');
+                    }
+                }
             }
 
             // スクロール
@@ -2321,6 +2406,7 @@
          * Plain text formatter: newline→<br> and URL auto-linking only.
          */
         formatBotMessagePlain: function(text) {
+            var self = this;
             var fragment = document.createDocumentFragment();
             // Split on URL pattern, preserving the matched URLs as separate tokens
             var urlPattern = /https?:\/\/[^\s<>"')\]]+/g;
@@ -2342,7 +2428,7 @@
                 if (i < urls.length) {
                     var a = document.createElement('a');
                     a.href = urls[i];
-                    a.target = '_blank';
+                    a.target = self.config.link_target || '_blank';
                     a.rel = 'noopener noreferrer';
                     a.textContent = urls[i];
                     fragment.appendChild(a);
@@ -2523,6 +2609,7 @@
          * All content is created via DOM API — no innerHTML.
          */
         _appendInlineMarkdown: function(el, text) {
+            var self = this;
             // Tokenize: inline code, bold, italic, markdown links, URLs, line breaks, plain text
             // Order matters: code first, then bold, italic, markdown links [text](url), raw URLs
             var pattern = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|_[^_]+_|\[[^\]]+\]\(https?:\/\/[^\s\)]+\)|https?:\/\/[^\s<>"'\)\]]+|\n)/g;
@@ -2559,7 +2646,7 @@
                     if (linkMatch) {
                         var a = document.createElement('a');
                         a.href = linkMatch[2];
-                        a.target = '_blank';
+                        a.target = self.config.link_target || '_blank';
                         a.rel = 'noopener noreferrer';
                         a.textContent = linkMatch[1];
                         el.appendChild(a);
@@ -2570,7 +2657,7 @@
                     // Raw URL
                     var a = document.createElement('a');
                     a.href = token;
-                    a.target = '_blank';
+                    a.target = self.config.link_target || '_blank';
                     a.rel = 'noopener noreferrer';
                     a.textContent = token;
                     el.appendChild(a);
