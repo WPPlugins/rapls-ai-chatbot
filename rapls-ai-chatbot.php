@@ -4,7 +4,7 @@
  * Plugin Name:       Rapls AI Chatbot
  * Plugin URI:        https://raplsworks.com/plugins/rapls-ai-chatbot/
  * Description:       AI Chatbot plugin with OpenAI/Claude/Google support and automatic site content learning.
- * Version:           1.9.2
+ * Version:           1.9.3
  * Requires at least: 6.3
  * Requires PHP:      7.4
  * Author:            Rapls
@@ -37,7 +37,7 @@ if (!defined('ABSPATH')) {
 
 // Version: single source of truth in includes/version.php
 require_once __DIR__ . '/includes/version.php';
-define('RAPLSAICH_BUILD', 'adfcb3d'); // Auto-replaced by git archive (export-subst)
+define('RAPLSAICH_BUILD', '937db72'); // Auto-replaced by git archive (export-subst)
 define('RAPLSAICH_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('RAPLSAICH_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('RAPLSAICH_PLUGIN_BASENAME', plugin_basename(__FILE__));
