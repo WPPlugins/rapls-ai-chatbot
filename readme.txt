@@ -4,7 +4,7 @@ Contributors: rapls
 Tags: chatbot, ai chatbot, customer support, lead generation, faq
 Requires at least: 6.3
 Tested up to: 7.0
-Stable tag: 1.11.1
+Stable tag: 1.14.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -17,7 +17,7 @@ AI chatbot that answers from your own content, admits when it doesn't know, and 
 
 **You can be live in about five minutes, for free, with no credit card.** On first setup a guided "Start for free" panel hands you a free key from OpenRouter or the Google Gemini free tier, tests it, auto-selects a working model, and switches the chatbot on — no AI or API experience needed.
 
-**No monthly SaaS fee — and no runaway bill.** It runs on your own API key with no markup, and built-in Usage Control caps daily usage per visitor, so you can open the bot to the public without worrying about your API spend. Conversations and keys stay on your own server.
+**No monthly SaaS fee — and no runaway bill.** It runs on your own API key with no markup, and built-in Usage Control caps daily usage per visitor, so you can open the bot to the public without worrying about your API spend. A Monthly Cost Guard lets you set a hard budget, and Model Fallback keeps the bot answering on a lightweight model when your main model hits its quota. Conversations and keys stay on your own server.
 
 Built for site owners, agencies, and developers who want control over the model, the data, and the cost. Connect OpenAI, Anthropic Claude, Google Gemini, or OpenRouter, and switch anytime.
 
@@ -41,12 +41,18 @@ Built for site owners, agencies, and developers who want control over the model,
 * MCP tools: exposes 5 Model Context Protocol tools, so agents such as Claude or ChatGPT can read and act on your site through conversation.
 * Usage dashboard: tracks conversations, messages, and API cost.
 * Usage Control: optional per-visitor daily caps so public traffic can't run up your API bill.
+* Unanswered Questions: records what the bot could not answer, with one-click "Add to knowledge" and an AI-drafted FAQ page.
 * AI-smell score: an optional read-only score that flags machine-sounding wording in Japanese replies (detection only — replies are never altered).
+* Industry starter templates: one click applies a ready-made system prompt and preset questions for hotels, shops, clinics, professional services, or company sites.
 * Gutenberg block: drop the chatbot into any page or post.
+
+= Turns visitor questions into content =
+
+The bot doesn't just answer — it tells you what your site is missing. Questions it could not answer from your content are recorded on the dashboard, one click turns them into a knowledge entry, and another click drafts an FAQ page from the last 30 days of real visitor questions. Answer gaps become content, content improves the bot, and the same pages work for SEO and AI search (LLMO).
 
 = Self-hosted and private =
 
-Conversations and keys stay on your own WordPress install. You are billed by your AI provider directly, so cost is transparent and there is no markup.
+Conversations and keys stay on your own WordPress install. You are billed by your AI provider directly, so cost is transparent and there is no markup. Visitors can delete their own chat history from the widget (optional), and retention is configurable — GDPR-friendly by design.
 
 = Free and Pro =
 
@@ -144,12 +150,14 @@ See [Plugin details](https://raplsworks.com/plugins/rapls-ai-chatbot/) or [WordP
 
 1. Chat widget — the front-end chatbot answering a visitor from your site content.
 2. Start for free — the onboarding panel connects a no-credit-card OpenRouter or Google Gemini free key in about a minute, with each option's data-handling trade-off shown up front.
-3. Dashboard — conversations, messages, indexed pages, and custom knowledge counts, the active AI provider status, and 30-day token usage with an estimated cost.
+3. Dashboard — setup checklist, conversation/index/knowledge stats, System Health panel (API key, cron, REST reachability), and 30-day token usage with an estimated cost.
 4. Knowledge base — add custom text/Q&A or import TXT, CSV, MD, PDF, or DOCX files.
 5. Conversations — review, filter, archive, and export visitor conversations with lead and status details.
 6. Analytics — conversation, message, cost, and quality metrics (Pro).
 7. Site Learning — auto-crawl posts, pages, and custom post types so the bot answers from your own content.
 8. AI Settings — choose your provider (OpenAI, Anthropic Claude, Google Gemini, or OpenRouter), enter your API key, pick a model, and enable Vector Embedding (RAG).
+9. Unanswered Questions — questions the bot could not answer from your content, with one-click "Add to knowledge" and an AI-generated FAQ draft you can save as a draft page.
+10. Cost controls — Monthly Cost Guard with budget warnings, per-visitor usage limits, and model fallback so API bills never run away.
 
 == External Services ==
 
@@ -230,6 +238,31 @@ You can disable these features in the plugin settings:
 
 == Changelog ==
 
+= 1.14.0 =
+* Added: "Add to knowledge" button on every Unanswered Questions row — opens the knowledge form with the question prefilled, closing the record → improve loop in one click.
+* Added: "Create draft page" button for the generated FAQ — saves the draft as a WordPress page (draft status) and links straight to the editor.
+* Added: System Health panel on the dashboard — API key, cron schedules, crawl freshness, WP-Cron availability, content index, PHP mbstring, and a live REST API reachability probe.
+* Fixed: The dashboard FAQ generator now uses its own AJAX action (raplsaich_generate_faq_draft) so it no longer collides with the Pro knowledge-gap FAQ generator.
+
+= 1.13.0 =
+* Added: Visitor history deletion (Settings → Data Management, off by default) — shows a "Delete my chat history" button in the widget so each visitor can permanently remove their own stored conversation (privacy / GDPR friendly).
+* Added: Unanswered Questions report on the dashboard — questions the bot could not answer from site content are recorded (latest 50) with counts, so you know exactly which pages or knowledge entries to add next.
+* Added: FAQ draft generator on the dashboard — one click clusters the last 30 days of real visitor questions into an editable Markdown FAQ draft using your configured AI provider.
+* Added: The weekly summary email now includes the questions the bot could not answer this week (content-gap report).
+* Added: Google Analytics 4 events (Settings → Data Management, off by default) — fires chat open / message sent / response received events through your site's existing gtag.js. The plugin never loads gtag.js itself.
+* Added: WP-CLI commands — `wp raplsaich status`, `wp raplsaich cleanup`, `wp raplsaich crawl`, and `wp raplsaich unanswered [--clear]`.
+* Fixed: The weekly summary cron event is now cleared on uninstall.
+
+= 1.12.0 =
+* Added: Setup checklist on the dashboard — shows which of the three first-run steps (connect a provider, run site learning, first conversation) are done and links to the next one. Disappears once setup is complete.
+* Added: Demo preview in the "Start for free" panel — a scripted sample conversation shows how the widget looks and behaves before any API key is set.
+* Added: Industry starter templates (Settings → Chat Settings) — one click applies a ready-made system prompt and preset questions for hotels/tourism, shops, clinics/salons, professional services, or company sites.
+* Added: Page Context (Settings → AI Settings, on by default) — the page the visitor is currently viewing is included as context, so questions like "does this product ship overseas?" resolve against the right page.
+* Added: Monthly Cost Guard (Settings → Security) — set a monthly budget (USD); when the estimated month-to-date API cost reaches it, the bot replies with a fixed message instead of calling the AI and resumes next month. Admin notice from 80% of budget.
+* Added: Model Fallback (Settings → AI Settings, off by default) — when the selected model hits its quota, the reply is retried once with the same provider's lightweight model instead of showing an error to the visitor.
+* Added: Weekly Summary Email (Settings → Data Management, off by default) — conversation count, AI replies, estimated cost, and recent visitor questions, mailed to the site admin once a week.
+* Improved: The review request is now shown only after the chatbot has actually handled conversations (usage-based, dismissible once, plugin screens only) instead of purely time-based.
+
 = 1.11.1 =
 * Improved: When a message is blocked by a limit, the reply now explains which limit was hit — monthly message quota, credits (Pro), token limit (Pro), the daily per-visitor cap, or the short-term rate limit — instead of a single generic message. Each message is translatable and filterable (`rapls_usage_reason_message`). Optional setting to show the remaining allowance (off by default).
 
@@ -296,6 +329,15 @@ You can disable these features in the plugin settings:
 * Initial release
 
 == Upgrade Notice ==
+
+= 1.14.0 =
+Adds an "Add to knowledge" button on unanswered questions, a "Create draft page" button for generated FAQs, and a dashboard System Health panel. Recommended for all users.
+
+= 1.13.0 =
+Adds visitor-initiated chat history deletion (privacy), an Unanswered Questions report, a one-click FAQ draft generator, optional GA4 events, and WP-CLI commands. All new data features are off by default. Recommended for all users.
+
+= 1.12.0 =
+Adds a setup checklist, a demo preview, industry starter templates, page context, a monthly Cost Guard, model fallback, and an optional weekly summary email. Recommended for all users.
 
 = 1.11.1 =
 Blocked messages now say which limit was reached (quota, credits, token, daily, or rate limit). Recommended for sites using Usage Control.
