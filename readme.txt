@@ -1,15 +1,15 @@
-=== Rapls AI Chatbot ===
+=== Rapls AI Chatbot – Self-Hosted RAG Chatbot & MCP Server (OpenAI, Claude, Gemini, OpenRouter) ===
 
 Contributors: rapls
-Tags: chatbot, ai chatbot, customer support, lead generation, faq
+Tags: ai chatbot, rag, chatbot, chatgpt, mcp
 Requires at least: 6.3
 Tested up to: 7.0
-Stable tag: 1.14.1
+Stable tag: 1.15.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-AI chatbot that answers from your own content, admits when it doesn't know, and can't run up your API bill. Start free in 5 minutes, no credit card.
+Self-hosted AI chatbot that answers from your own content (RAG), admits when it doesn't know, and can't run up your API bill. Free, no credit card.
 
 == Description ==
 
@@ -85,6 +85,10 @@ Watch the full setup — from install to first reply — in about 5 minutes, no 
 
 https://www.youtube.com/watch?v=KWEeYuZ0uEg
 
+See it answer from your own content, and how that differs from plain ChatGPT:
+
+https://www.youtube.com/watch?v=HgbYr6c_QlI
+
 == Installation ==
 
 1. Upload `rapls-ai-chatbot` folder to `/wp-content/plugins/`
@@ -116,6 +120,9 @@ Not if you don't want it to. Turn on Grounded Answers Only and the bot replies "
 
 = Can visitors run up my API bill? =
 No. Usage Control caps daily usage per guest and per logged-in user on the server side, separate from rate limiting. Pro adds role-based limits and per-user credits.
+
+= Does it work with AI agents (MCP)? =
+Yes. The free version ships an MCP (Model Context Protocol) server with 5 tools, so AI agents such as Claude or ChatGPT can search your posts, read knowledge entries, and act on your site through conversation. Pro adds product-search and analytics tools on top.
 
 = Is my data private on the free options? =
 It depends on the provider you choose, and the plugin tells you before you pick. OpenRouter free models are served by various upstream providers, each with its own data-handling policy. The Google Gemini free tier may use your submitted content to improve Google's models — if you do not want that, use a paid Gemini tier or another provider. Either way, your conversations and keys are stored on your own WordPress install, not on Rapls servers.
@@ -238,6 +245,12 @@ You can disable these features in the plugin settings:
 
 == Changelog ==
 
+= 1.15.0 =
+* Added: Provider error visibility for admins — failed AI calls are classified (rate limit, timeout, authentication, quota/billing, server, unknown) and recorded with type, time, provider, model, and HTTP status only. The response body and API keys are never stored.
+* Added: In the admin conversation view, the message that triggered a failed AI call now carries an error badge; hovering shows the time, provider, model, and HTTP status.
+* Added: System Health now includes an "AI provider errors (24h)" row — counts by type plus the last occurrence and the model in use, so recurring provider problems surface without waiting for visitor reports.
+* Added: When rate-limit errors occur while a Gemini 3 preview model is selected, System Health shows a dismissible suggestion to switch to a stable model (such as Gemini 2.5 Flash) or enable Model Fallback.
+
 = 1.14.1 =
 * Fixed: Server-side chat errors (invalid API key, unavailable model, provider outage, quota exceeded) were all shown to visitors as the same generic "A temporary error occurred" message. Each cause now shows its own specific message, so site owners can tell immediately whether the API key, the model, or the provider is the problem.
 * Fixed: The custom quota error message (Settings → Messages) was never displayed in the chat widget — the generic server error masked it. It now reaches visitors as intended.
@@ -334,6 +347,9 @@ You can disable these features in the plugin settings:
 * Initial release
 
 == Upgrade Notice ==
+
+= 1.15.0 =
+Failed AI calls are now classified and visible to admins — an error badge in the conversation view and a 24-hour provider-error summary in System Health. Recommended for all users.
 
 = 1.14.1 =
 Chat errors now show their real cause (API key, model, provider, or quota) instead of one generic message, and the custom quota message setting works again. Recommended for all users.
