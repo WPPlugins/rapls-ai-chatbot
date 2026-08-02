@@ -4,7 +4,7 @@ Contributors: rapls
 Tags: ai chatbot, rag, chatbot, chatgpt, mcp
 Requires at least: 6.3
 Tested up to: 7.0
-Stable tag: 1.15.1
+Stable tag: 1.15.2
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -16,6 +16,10 @@ Self-hosted AI chatbot that answers from your own content (RAG), admits when it 
 **Add an AI chatbot that answers visitors from *your own* content — and admits when it doesn't know.** Rapls AI Chatbot searches your posts, pages, and knowledge base first, then replies in natural language, in the visitor's own language. With Grounded Answers Only mode, if your content has no answer, the bot says so instead of making something up.
 
 **You can be live in about five minutes, for free, with no credit card.** On first setup a guided "Start for free" panel hands you a free key from OpenRouter or the Google Gemini free tier, tests it, auto-selects a working model, and switches the chatbot on — no AI or API experience needed.
+
+**Watch the setup, start to finish:**
+
+https://www.youtube.com/watch?v=6mFve1lxvuw
 
 **No monthly SaaS fee — and no runaway bill.** It runs on your own API key with no markup, and built-in Usage Control caps daily usage per visitor, so you can open the bot to the public without worrying about your API spend. A Monthly Cost Guard lets you set a hard budget, and Model Fallback keeps the bot answering on a lightweight model when your main model hits its quota. Conversations and keys stay on your own server.
 
@@ -245,6 +249,10 @@ You can disable these features in the plugin settings:
 
 == Changelog ==
 
+= 1.15.2 =
+* Fixed: With the Pro add-on active, a JavaScript error ("raplsaichLsGet is not defined") could appear as a chat message right after the bot replied. The consent-gated storage helpers live inside the free plugin's script scope and were not reachable from the Pro script; they are now shared through the public `RaplsaichChatbot` object. Affected Pro features included chat bookmarks, lead forms, offline messages, and conversion tracking.
+* Fixed: An error thrown by a Pro extension hook is no longer rendered as a bot message in the conversation. Hooks now run in isolation and failures are logged to the browser console instead.
+
 = 1.15.1 =
 * Changed: The Gemini fallback model (used by Model Fallback when the selected model hits its quota) is now `gemini-2.5-flash-lite` instead of the older `gemini-2.0-flash-lite`, so fallback stays on a current model generation. Override with the `raplsaich_fallback_model` filter.
 
@@ -350,6 +358,9 @@ You can disable these features in the plugin settings:
 * Initial release
 
 == Upgrade Notice ==
+
+= 1.15.2 =
+Fixes a JavaScript error that could appear as a chat message after the bot replied on sites running the Pro add-on. Recommended for all Pro users.
 
 = 1.15.0 =
 Failed AI calls are now classified and visible to admins — an error badge in the conversation view and a 24-hour provider-error summary in System Health. Recommended for all users.
