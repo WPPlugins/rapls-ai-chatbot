@@ -4,7 +4,7 @@
  * Plugin Name:       Rapls AI Chatbot – Self-Hosted RAG & MCP Server
  * Plugin URI:        https://raplsworks.com/plugins/rapls-ai-chatbot/
  * Description:       Answers from your own posts and pages, says so when it doesn't know, and stops at the spending limit you set. Works with OpenAI, Claude or Gemini.
- * Version:           1.16.0
+ * Version:           1.16.1
  * Requires at least: 6.3
  * Requires PHP:      7.4
  * Author:            Rapls
@@ -37,7 +37,7 @@ if (!defined('ABSPATH')) {
 
 // Version: single source of truth in includes/version.php
 require_once __DIR__ . '/includes/version.php';
-define('RAPLSAICH_BUILD', '1ff295a'); // Auto-replaced by git archive (export-subst)
+define('RAPLSAICH_BUILD', 'fddf33a'); // Auto-replaced by git archive (export-subst)
 define('RAPLSAICH_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('RAPLSAICH_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('RAPLSAICH_PLUGIN_BASENAME', plugin_basename(__FILE__));
