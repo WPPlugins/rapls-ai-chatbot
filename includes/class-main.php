@@ -123,6 +123,7 @@ class RAPLSAICH_Main {
         require_once RAPLSAICH_PLUGIN_DIR . 'includes/crawler/class-vector-search.php';
         require_once RAPLSAICH_PLUGIN_DIR . 'includes/crawler/class-search-engine.php';
         require_once RAPLSAICH_PLUGIN_DIR . 'includes/crawler/class-site-crawler.php';
+        require_once RAPLSAICH_PLUGIN_DIR . 'includes/class-link-guard.php';
 
         // Humanizer (B-layer: AI-smell detection + scoring; detection only)
         require_once RAPLSAICH_PLUGIN_DIR . 'includes/humanizer/class-rapls-humanizer-result.php';
@@ -142,6 +143,7 @@ class RAPLSAICH_Main {
 
         // Admin
         require_once RAPLSAICH_PLUGIN_DIR . 'includes/admin/class-admin.php';
+        require_once RAPLSAICH_PLUGIN_DIR . 'includes/admin/class-promo-notice.php';
 
         // Frontend
         require_once RAPLSAICH_PLUGIN_DIR . 'includes/frontend/class-chatbot-widget.php';
@@ -166,9 +168,12 @@ class RAPLSAICH_Main {
         $this->loader->add_action('admin_notices', $admin, 'retired_claude_model_notice');
         $this->loader->add_action('admin_notices', $admin, 'recaptcha_secret_decryption_notice');
         $this->loader->add_action('admin_notices', $admin, 'gemini_legacy_key_notice');
+        $this->loader->add_action('admin_notices', $admin, 'settings_write_failed_notice');
         $this->loader->add_action('admin_notices', $admin, 'security_settings_notice');
         $this->loader->add_action('admin_notices', $admin, 'handoff_pending_notice');
         $this->loader->add_action('admin_notices', $admin, 'review_request_notice');
+        // In-plugin promotion notice (Settings screen only): the dismiss link.
+        add_action('admin_init', ['RAPLSAICH_Promo_Notice', 'handle_dismiss_request']);
         $this->loader->add_action('admin_notices', $admin, 'cost_guard_notice');
         $this->loader->add_action('admin_init', $admin, 'register_settings');
         $this->loader->add_action('admin_init', $this, 'add_privacy_policy_content');
@@ -439,6 +444,18 @@ class RAPLSAICH_Main {
         add_action('raplsaich_crawl_site', [$crawler, 'crawl_all']);
         add_action('save_post', [$crawler, 'on_save_post'], 10, 2);
         add_action('delete_post', [$crawler, 'on_delete_post']);
+        add_action(RAPLSAICH_Embedding_Generator::PENDING_HOOK, ['RAPLSAICH_Embedding_Generator', 'run_pending']);
+
+        // The daily event is scheduled on activation only. When Site Learning
+        // is switched on and the event has gone missing (cron reset, a
+        // migration), schedule it again so learning resumes. Admin requests
+        // only, to keep the check off the front end.
+        if (is_admin() && !wp_next_scheduled('raplsaich_crawl_site')) {
+            $settings = get_option('raplsaich_settings', []);
+            if (!empty($settings['crawler_enabled'])) {
+                wp_schedule_event(time() + 300, 'daily', 'raplsaich_crawl_site');
+            }
+        }
     }
 
     /**

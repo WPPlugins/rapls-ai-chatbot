@@ -154,28 +154,28 @@ class RAPLSAICH_Admin {
     }
 
     /**
-     * Show a review request once the plugin has proven useful.
+     * Whether the review request should be shown on the current screen.
      *
      * Unlike a pure time delay, this only asks sites that actually got value
      * from the plugin, so we never prompt an install that never produced a
-     * single conversation (which would invite a poor review). Shown on plugin
-     * screens only, dismissible once and never shown again.
+     * single conversation (which would invite a poor review). Plugin screens
+     * only, dismissible once and never shown again.
      */
-    public function review_request_notice(): void {
+    public function should_show_review_request(): bool {
         // Only to users who manage the plugin.
         if (!current_user_can(self::get_manage_cap())) {
-            return;
+            return false;
         }
 
         // Permanently dismissed already?
         if (get_option('raplsaich_review_dismissed', false)) {
-            return;
+            return false;
         }
 
         // Plugin screens only — do not spam the rest of wp-admin.
         $screen = function_exists('get_current_screen') ? get_current_screen() : null;
         if (!$screen || strpos((string) $screen->id, 'raplsaich') === false) {
-            return;
+            return false;
         }
 
         // Bootstrap the activation timestamp for installs that predate it.
@@ -189,7 +189,7 @@ class RAPLSAICH_Admin {
 
         // Never ask a site that has not yet had a real conversation.
         if ($convos < 1) {
-            return;
+            return false;
         }
 
         // Usage-proven threshold (strong signal, fires regardless of age) …
@@ -198,10 +198,27 @@ class RAPLSAICH_Admin {
         $min_days = (int) apply_filters('raplsaich_review_min_days', 7);
         $aged_enough = (time() - $activated_at) > $min_days * DAY_IN_SECONDS;
 
-        if ($convos < $usage_threshold && !$aged_enough) {
+        return $convos >= $usage_threshold || $aged_enough;
+    }
+
+    /**
+     * Show the review request (see should_show_review_request()).
+     *
+     * While the Black Friday notice is eligible for this user, the request is
+     * held back on every plugin screen: the two never appear together, and the
+     * one-week campaign reaches the existing users the request would otherwise
+     * cover. Once the user dismisses the campaign, or it ends, the request
+     * shows under its usual conditions again.
+     */
+    public function review_request_notice(): void {
+        if (!$this->should_show_review_request()) {
+            return;
+        }
+        if (RAPLSAICH_Promo_Notice::bf26()->is_eligible()) {
             return;
         }
 
+        $convos = (int) RAPLSAICH_Conversation::get_count();
         $review_url = 'https://wordpress.org/support/plugin/rapls-ai-chatbot/reviews/#new-post';
         ?>
         <div class="notice notice-success is-dismissible raplsaich-review-notice" id="raplsaich-review-notice" style="border-left-color: #ffb900;">
@@ -309,7 +326,7 @@ class RAPLSAICH_Admin {
         }
 
         // Boolean fields
-        $bool_fields = ['show_on_mobile', 'dark_mode', 'markdown_enabled', 'save_history', 'show_feedback_buttons', 'humanizer_enabled', 'grounding_strict_enabled', 'usage_enabled', 'usage_guest_ip_identify', 'usage_show_remaining', 'crawler_enabled', 'consent_strict_mode', 'embedding_enabled', 'web_search_enabled', 'mcp_enabled', 'recaptcha_enabled', 'trust_cloudflare_ip', 'trust_proxy_ip', 'delete_data_on_uninstall', 'page_context_enabled', 'model_fallback_enabled', 'cost_guard_enabled', 'weekly_summary_enabled', 'visitor_delete_enabled', 'ga4_events_enabled'];
+        $bool_fields = ['show_on_mobile', 'dark_mode', 'markdown_enabled', 'save_history', 'show_feedback_buttons', 'humanizer_enabled', 'grounding_strict_enabled', 'usage_enabled', 'usage_guest_ip_identify', 'usage_show_remaining', 'crawler_enabled', 'consent_strict_mode', 'embedding_enabled', 'web_search_enabled', 'mcp_enabled', 'recaptcha_enabled', 'recaptcha_lazy', 'trust_cloudflare_ip', 'trust_proxy_ip', 'delete_data_on_uninstall', 'page_context_enabled', 'model_fallback_enabled', 'cost_guard_enabled', 'weekly_summary_enabled', 'visitor_delete_enabled', 'ga4_events_enabled'];
         foreach ($bool_fields as $field) {
             if (isset($settings[$field])) {
                 $settings[$field] = (bool) $settings[$field];
@@ -437,7 +454,7 @@ class RAPLSAICH_Admin {
 
         $sanitized['openai_model'] = sanitize_text_field($input['openai_model'] ?? ($existing['openai_model'] ?? 'gpt-4o-mini'));
         $sanitized['claude_model'] = sanitize_text_field($input['claude_model'] ?? ($existing['claude_model'] ?? 'claude-haiku-4-5-20251001'));
-        $sanitized['gemini_model'] = sanitize_text_field($input['gemini_model'] ?? ($existing['gemini_model'] ?? 'gemini-2.0-flash'));
+        $sanitized['gemini_model'] = sanitize_text_field($input['gemini_model'] ?? ($existing['gemini_model'] ?? 'gemini-3.5-flash-lite'));
         $sanitized['openrouter_model'] = sanitize_text_field($input['openrouter_model'] ?? ($existing['openrouter_model'] ?? 'openrouter/auto'));
         $sanitized['wpai_model']       = sanitize_text_field($input['wpai_model'] ?? ($existing['wpai_model'] ?? ''));
 
@@ -558,17 +575,28 @@ class RAPLSAICH_Admin {
             $sanitized['ios_keyboard_fix'] = $existing['ios_keyboard_fix'] ?? false;
         }
 
+        // Where the message box sits in the full-screen mobile view.
+        $mobile_input_positions = ['bottom', 'bottom_avoid', 'top'];
+        $mobile_input_position = $display_form_submitted
+            ? ($input['mobile_input_position'] ?? 'bottom')
+            : ($existing['mobile_input_position'] ?? 'bottom');
+        $sanitized['mobile_input_position'] = in_array($mobile_input_position, $mobile_input_positions, true)
+            ? $mobile_input_position
+            : 'bottom';
+
         // Page visibility settings (checkboxes: unchecked = not present when Display form submitted)
         if ($display_form_submitted) {
             $sanitized['badge_show_on_home'] = !empty($input['badge_show_on_home']);
             $sanitized['badge_show_on_posts'] = !empty($input['badge_show_on_posts']);
             $sanitized['badge_show_on_pages'] = !empty($input['badge_show_on_pages']);
             $sanitized['badge_show_on_archives'] = !empty($input['badge_show_on_archives']);
+            $sanitized['badge_show_on_other'] = !empty($input['badge_show_on_other']);
         } else {
             $sanitized['badge_show_on_home'] = $existing['badge_show_on_home'] ?? true;
             $sanitized['badge_show_on_posts'] = $existing['badge_show_on_posts'] ?? true;
             $sanitized['badge_show_on_pages'] = $existing['badge_show_on_pages'] ?? true;
             $sanitized['badge_show_on_archives'] = $existing['badge_show_on_archives'] ?? true;
+            $sanitized['badge_show_on_other'] = $existing['badge_show_on_other'] ?? true;
         }
         $sanitized['badge_include_ids'] = sanitize_text_field($input['badge_include_ids'] ?? ($existing['badge_include_ids'] ?? ''));
         $sanitized['badge_exclude_ids'] = sanitize_text_field($input['badge_exclude_ids'] ?? ($existing['badge_exclude_ids'] ?? ''));
@@ -605,8 +633,10 @@ class RAPLSAICH_Admin {
         $sanitized['recaptcha_threshold'] = max(0.1, min(1.0, floatval($input['recaptcha_threshold'] ?? ($existing['recaptcha_threshold'] ?? 0.5))));
         if ($settings_page_submitted) {
             $sanitized['recaptcha_use_existing'] = !empty($input['recaptcha_use_existing']);
+            $sanitized['recaptcha_lazy'] = !empty($input['recaptcha_lazy']);
         } else {
             $sanitized['recaptcha_use_existing'] = $existing['recaptcha_use_existing'] ?? false;
+            $sanitized['recaptcha_lazy'] = $existing['recaptcha_lazy'] ?? false;
         }
 
         // History settings (save_history has hidden input in crawler.php, but guard for safety)
@@ -659,10 +689,13 @@ class RAPLSAICH_Admin {
             : ($existing['recaptcha_fail_mode'] ?? 'open');
 
         // Crawler settings
-        // Check if crawler form was submitted (crawler_interval is always present in crawler form)
-        $crawler_form_submitted = array_key_exists('crawler_interval', $input);
+        // The on/off switch is on two forms: the Site Learning screen (Pro;
+        // crawler_interval is always present there) and the Site Learning
+        // section of the settings screen (_site_learning_toggle marks it).
+        $crawler_form_submitted = array_key_exists('crawler_interval', $input)
+            || !empty($input['_site_learning_toggle']);
         if ($crawler_form_submitted) {
-            // Crawler form: checkbox unchecked = not in input = false
+            // Either form: checkbox unchecked = not in input = false
             $sanitized['crawler_enabled'] = !empty($input['crawler_enabled']);
         } else {
             // Other form: preserve existing value
@@ -679,6 +712,20 @@ class RAPLSAICH_Admin {
         $sanitized['crawler_max_results'] = max(1, min(20, absint($input['crawler_max_results'] ?? ($existing['crawler_max_results'] ?? 3))));
         $sources_mode = $input['sources_display_mode'] ?? ($existing['sources_display_mode'] ?? 'matched');
         $sanitized['sources_display_mode'] = in_array($sources_mode, ['none', 'matched', 'all'], true) ? $sources_mode : 'matched';
+        // Checkbox on both the Site Learning screen (Pro; always posts
+        // sources_display_mode) and the Site Learning section of the settings
+        // screen (_site_learning_toggle marks it).
+        // Select in the Site Learning section of the settings screen.
+        $slot_mode = !empty($input['_site_learning_toggle'])
+            ? ($input['knowledge_slot_mode'] ?? 'matched_first')
+            : ($existing['knowledge_slot_mode'] ?? 'matched_first');
+        $sanitized['knowledge_slot_mode'] = in_array($slot_mode, ['matched_first', 'add', 'legacy'], true) ? $slot_mode : 'matched_first';
+        $sanitized['remove_unknown_links'] = (array_key_exists('sources_display_mode', $input) || !empty($input['_site_learning_toggle']))
+            ? !empty($input['remove_unknown_links'])
+            : !empty($existing['remove_unknown_links']);
+        $sanitized['remove_citation_links'] = (array_key_exists('sources_display_mode', $input) || !empty($input['_site_learning_toggle']))
+            ? !empty($input['remove_citation_links'])
+            : !empty($existing['remove_citation_links']);
         $link_target = $input['link_target'] ?? ($existing['link_target'] ?? '_blank');
         $sanitized['link_target'] = in_array($link_target, ['_blank', '_self'], true) ? $link_target : '_blank';
         $sanitized['crawler_exclude_ids'] = array_values(array_unique(array_map(
@@ -801,12 +848,14 @@ class RAPLSAICH_Admin {
         if ($settings_page_submitted) {
             $sanitized['preset_questions_enabled']    = !empty($input['preset_questions_enabled']);
             $sanitized['preset_questions_persistent'] = !empty($input['preset_questions_persistent']);
+            $sanitized['preset_questions_typing_placeholder'] = !empty($input['preset_questions_typing_placeholder']);
             $sanitized['preset_questions'] = self::sanitize_preset_questions(
                 $input['preset_questions'] ?? []
             );
         } else {
             $sanitized['preset_questions_enabled']    = $existing['preset_questions_enabled'] ?? false;
             $sanitized['preset_questions_persistent'] = $existing['preset_questions_persistent'] ?? false;
+            $sanitized['preset_questions_typing_placeholder'] = $existing['preset_questions_typing_placeholder'] ?? false;
             $sanitized['preset_questions']            = $existing['preset_questions'] ?? [];
         }
 
@@ -1271,7 +1320,11 @@ class RAPLSAICH_Admin {
             [
                 'label'  => __('Let the AI learn your site', 'rapls-ai-chatbot'),
                 'done'   => $learn_done,
-                'url'    => admin_url('admin.php?page=raplsaich-knowledge'),
+                // The switch and "Run Learning Now" are in Settings > AI Settings
+                // (the full Site Learning screen exists only with Pro).
+                'url'    => raplsaich_is_pro_active()
+                    ? admin_url('admin.php?page=raplsaich-crawler')
+                    : admin_url('admin.php?page=raplsaich-settings#tab-ai'),
                 'action' => __('Run site learning', 'rapls-ai-chatbot'),
             ],
             [
@@ -2717,8 +2770,10 @@ class RAPLSAICH_Admin {
 
     /**
      * Pick a free-tier Gemini chat model id from a /v1beta/models "models" array.
-     * Prefers gemini-2.5-flash, then flash-lite, then 2.0 flash; falls back to the
-     * preferred default id if the payload cannot be matched.
+     * Prefers the Gemini 3 Flash-Lite models (free tier, light thinking), then
+     * 3.8 Flash, then the 2.5 models (served only to projects that already
+     * used them); falls back to the preferred default id if the payload cannot
+     * be matched.
      */
     private function pick_free_gemini_model(array $models): string {
         $available = [];
@@ -2735,10 +2790,11 @@ class RAPLSAICH_Admin {
         }
 
         $preferred = apply_filters('raplsaich_gemini_free_preferred', [
+            'gemini-3.5-flash-lite',
+            'gemini-3.1-flash-lite',
+            'gemini-3.8-flash',
             'gemini-2.5-flash',
             'gemini-2.5-flash-lite',
-            'gemini-2.0-flash',
-            'gemini-2.0-flash-lite',
         ]);
 
         foreach ($preferred as $candidate) {
@@ -2747,7 +2803,7 @@ class RAPLSAICH_Admin {
             }
         }
 
-        return 'gemini-2.5-flash';
+        return 'gemini-3.5-flash-lite';
     }
 
     /**
@@ -2961,28 +3017,161 @@ class RAPLSAICH_Admin {
     }
 
     /**
-     * Admin notice when the selected Claude model has been retired.
+     * The sentence shown when the saved OpenAI or Gemini model has been shut
+     * down. Claude keeps its own wording (retired_claude_model_message()).
+     *
+     * @param string $provider 'openai' or 'gemini'.
+     * @param string $saved    Saved model ID.
+     * @param array  $info     The provider's retirement() result.
+     */
+    public static function retired_model_message(string $provider, string $saved, array $info): string {
+        if ($provider === 'claude') {
+            return self::retired_claude_model_message($saved, $info);
+        }
+        $provider_object = $provider === 'gemini' ? new RAPLSAICH_Gemini_Provider() : new RAPLSAICH_OpenAI_Provider();
+        $provider_label  = $provider === 'gemini' ? 'Gemini' : 'OpenAI';
+        $models          = $provider_object->get_available_models();
+        // "GPT-6 Luna (★ Recommended — …)" → "GPT-6 Luna"
+        $new_name = isset($models[$info['to']])
+            ? trim(preg_replace('/\s*\(.*$/u', '', $models[$info['to']]))
+            : $info['to'];
+
+        if (!empty($info['retired'])) {
+            return sprintf(
+                /* translators: 1: provider name (OpenAI or Gemini), 2: shut-down model ID, 3: shutdown date, 4: model now used */
+                __('The %1$s model "%2$s" was shut down on %3$s, so chats are being sent to %4$s instead. Choose a model from the list and save to confirm.', 'rapls-ai-chatbot'),
+                $provider_label,
+                $saved,
+                wp_date(get_option('date_format'), strtotime($info['retired'] . ' 12:00:00 UTC')),
+                $new_name
+            );
+        }
+        return sprintf(
+            /* translators: 1: provider name (OpenAI or Gemini), 2: shut-down model ID, 3: model now used */
+            __('The %1$s model "%2$s" has been shut down, so chats are being sent to %3$s instead. Choose a model from the list and save to confirm.', 'rapls-ai-chatbot'),
+            $provider_label,
+            $saved,
+            $new_name
+        );
+    }
+
+    /**
+     * The warning shown while the saved model still answers but its
+     * retirement has been announced.
+     *
+     * @param string $provider 'claude', 'openai' or 'gemini'.
+     * @param string $saved    Saved model ID.
+     * @param array  $info     The provider's scheduled_retirement() result.
+     */
+    public static function scheduled_retirement_message(string $provider, string $saved, array $info): string {
+        switch ($provider) {
+            case 'claude':
+                $provider_object = new RAPLSAICH_Claude_Provider();
+                $provider_label  = 'Claude';
+                break;
+            case 'gemini':
+                $provider_object = new RAPLSAICH_Gemini_Provider();
+                $provider_label  = 'Gemini';
+                break;
+            default:
+                $provider_object = new RAPLSAICH_OpenAI_Provider();
+                $provider_label  = 'OpenAI';
+        }
+        $models   = $provider_object->get_available_models();
+        $new_name = isset($models[$info['to']])
+            ? trim(preg_replace('/\s*\(.*$/u', '', $models[$info['to']]))
+            : $info['to'];
+
+        return sprintf(
+            /* translators: 1: provider name (Claude, OpenAI or Gemini), 2: model ID, 3: retirement date, 4: model that will be used afterwards */
+            __('The %1$s model "%2$s" is scheduled to be retired on %3$s. From then on, chats will be sent to %4$s. To choose the model yourself, select a current model from the list and save.', 'rapls-ai-chatbot'),
+            $provider_label,
+            $saved,
+            wp_date(get_option('date_format'), strtotime($info['retired'] . ' 12:00:00 UTC')),
+            $new_name
+        );
+    }
+
+    /**
+     * The saved model's announced-but-future retirement for the active
+     * provider, or null.
+     *
+     * @param string $provider Provider key.
+     * @param string $saved    Saved model ID.
+     */
+    public static function saved_model_scheduled_retirement(string $provider, string $saved): ?array {
+        switch ($provider) {
+            case 'claude':
+                return RAPLSAICH_Claude_Provider::scheduled_retirement($saved);
+            case 'openai':
+                return RAPLSAICH_OpenAI_Provider::scheduled_retirement($saved);
+            case 'gemini':
+                return RAPLSAICH_Gemini_Provider::scheduled_retirement($saved);
+        }
+        return null;
+    }
+
+    /**
+     * The saved model's retirement details for the active provider, or null.
+     *
+     * @param string $provider Provider key.
+     * @param string $saved    Saved model ID.
+     */
+    public static function saved_model_retirement(string $provider, string $saved): ?array {
+        switch ($provider) {
+            case 'claude':
+                return RAPLSAICH_Claude_Provider::retirement($saved);
+            case 'openai':
+                return RAPLSAICH_OpenAI_Provider::retirement($saved);
+            case 'gemini':
+                return RAPLSAICH_Gemini_Provider::retirement($saved);
+        }
+        return null;
+    }
+
+    /**
+     * Admin notice when the selected Claude, OpenAI or Gemini model has been
+     * retired / shut down.
      *
      * Once the model stopped answering, visitors were told the AI model was
      * unavailable and to contact the administrator - who had nothing in
      * wp-admin saying why. Shown on every admin screen until a model
      * is saved again, except the settings page, which says it next to the list.
+     * (The method name predates OpenAI and Gemini; the hook is unchanged.)
+     *
+     * A retirement that is announced but still ahead gets a warning instead,
+     * on this plugin's own screens only: the model still answers, so it is not
+     * worth a notice on every admin screen (guideline 11).
      */
     public function retired_claude_model_notice(): void {
         if (!current_user_can(self::get_manage_cap())) {
             return;
         }
         $settings = get_option('raplsaich_settings', []);
-        if (!is_array($settings) || ($settings['ai_provider'] ?? '') !== 'claude') {
+        $provider = is_array($settings) ? (string) ($settings['ai_provider'] ?? '') : '';
+        if (!in_array($provider, ['claude', 'openai', 'gemini'], true)) {
             return;
         }
-        $saved = (string) ($settings['claude_model'] ?? '');
-        $info  = RAPLSAICH_Claude_Provider::retirement($saved);
-        if (!$info) {
-            return;
-        }
+        $saved = (string) ($settings[$provider . '_model'] ?? '');
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only screen check
-        if (isset($_GET['page']) && sanitize_key(wp_unslash($_GET['page'])) === 'raplsaich-settings') {
+        $page = isset($_GET['page']) ? sanitize_key(wp_unslash($_GET['page'])) : '';
+        if ($page === 'raplsaich-settings') {
+            return;
+        }
+        $info = self::saved_model_retirement($provider, $saved);
+        if (!$info) {
+            $scheduled = self::saved_model_scheduled_retirement($provider, $saved);
+            if ($scheduled && strpos($page, 'raplsaich') === 0) {
+                ?>
+                <div class="notice notice-warning">
+                    <p>
+                        <strong><?php esc_html_e('Rapls AI Chatbot:', 'rapls-ai-chatbot'); ?></strong>
+                        <?php echo esc_html(self::scheduled_retirement_message($provider, $saved, $scheduled)); ?>
+                        <a href="<?php echo esc_url(admin_url('admin.php?page=raplsaich-settings')); ?>"><?php esc_html_e('Settings', 'rapls-ai-chatbot'); ?></a>
+                    </p>
+                </div>
+                <?php
+            }
             return;
         }
         $settings_url = admin_url('admin.php?page=raplsaich-settings');
@@ -2990,7 +3179,7 @@ class RAPLSAICH_Admin {
         <div class="notice notice-warning">
             <p>
                 <strong><?php esc_html_e('Rapls AI Chatbot:', 'rapls-ai-chatbot'); ?></strong>
-                <?php echo esc_html(self::retired_claude_model_message($saved, $info)); ?>
+                <?php echo esc_html(self::retired_model_message($provider, $saved, $info)); ?>
                 <a href="<?php echo esc_url($settings_url); ?>"><?php esc_html_e('Settings', 'rapls-ai-chatbot'); ?></a>
             </p>
         </div>
@@ -3176,6 +3365,29 @@ class RAPLSAICH_Admin {
      * Shown only on the plugin's own admin pages, and only when Gemini is
      * actually in use (chat provider or embedding provider).
      */
+    /**
+     * Tell the admin when the database refused the last settings write.
+     * The flag is set by the update_option/add_option hooks in helpers.php.
+     */
+    public function settings_write_failed_notice(): void {
+        if (!current_user_can(self::get_manage_cap()) || !get_transient('raplsaich_settings_write_failed')) {
+            return;
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $page = isset($_GET['page']) ? sanitize_text_field(wp_unslash($_GET['page'])) : '';
+        if (strpos($page, 'raplsaich') !== 0) {
+            return;
+        }
+
+        // Shown once; the next failed write sets it again.
+        delete_transient('raplsaich_settings_write_failed');
+
+        echo '<div class="notice notice-error"><p>'
+            . esc_html__('The chatbot settings could not be saved: the database rejected the last change, so the previous settings are still in effect. Try saving again. If this keeps happening, ask your host to check the database error log.', 'rapls-ai-chatbot')
+            . '</p></div>';
+    }
+
     public function gemini_legacy_key_notice(): void {
         if (!current_user_can(self::get_manage_cap())) {
             return;
@@ -3531,12 +3743,13 @@ class RAPLSAICH_Admin {
             ? new RAPLSAICH_Humanizer()
             : null;
 
+        raplsaich_db_datetimes_to_timestamps(array_column((array) $messages, 'created_at'));
         $formatted = array_map(function($msg) use ($humanizer) {
             $data = [
                 'id'         => (int) $msg['id'],
                 'role'       => $msg['role'],
                 'content'    => $msg['content'],
-                'created_at' => mysql2date('Y/m/d H:i:s', $msg['created_at']),
+                'created_at' => raplsaich_format_db_datetime($msg['created_at'], 'Y/m/d H:i:s'),
             ];
             // Provider error recorded on the triggering user message —
             // rendered as a badge in the conversation view. Labels/format
@@ -3828,14 +4041,32 @@ class RAPLSAICH_Admin {
             $result = RAPLSAICH_Knowledge::import_from_file($file, $category);
 
             if (is_wp_error($result)) {
-                // Return the error code (safe, fixed string) rather than potentially dynamic message
+                // Show the message only for codes whose message is a fixed
+                // string written in RAPLSAICH_Knowledge::import_from_file(), so
+                // the reason (a scanned PDF, a missing extension) reaches the
+                // screen. Any other code gets the general message.
                 $safe_messages = [
-                    'invalid_file_type' => __('Invalid file type. Please upload a CSV or JSON file.', 'rapls-ai-chatbot'),
-                    'empty_file'        => __('The uploaded file is empty.', 'rapls-ai-chatbot'),
-                    'parse_error'       => __('Could not parse the file. Please check the format.', 'rapls-ai-chatbot'),
+                    'empty_file'  => __('The uploaded file is empty.', 'rapls-ai-chatbot'),
+                    'parse_error' => __('Could not parse the file. Please check the format.', 'rapls-ai-chatbot'),
+                ];
+                $fixed_codes = [
+                    'upload_error',
+                    'file_error',
+                    'file_too_large',
+                    'invalid_file_type',
+                    'read_error',
+                    'pdf_no_text',
+                    'docx_not_supported',
+                    'docx_parse_error',
+                    'empty_content',
+                    'encoding_error',
                 ];
                 $code = $result->get_error_code();
-                $msg = $safe_messages[$code] ?? __('Import failed. Please check the file format and try again.', 'rapls-ai-chatbot');
+                if (in_array($code, $fixed_codes, true)) {
+                    $msg = $result->get_error_message();
+                } else {
+                    $msg = $safe_messages[$code] ?? __('Import failed. Please check the file format and try again.', 'rapls-ai-chatbot');
+                }
                 if (defined('WP_DEBUG') && WP_DEBUG) {
                     // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
                     error_log('RAPLSAICH import error [' . $code . ']: ' . $result->get_error_message());
@@ -4167,7 +4398,7 @@ class RAPLSAICH_Admin {
             'claude_api_key'        => '',
             'claude_model'          => 'claude-haiku-4-5-20251001',
             'gemini_api_key'        => '',
-            'gemini_model'          => 'gemini-2.0-flash',
+            'gemini_model'          => 'gemini-3.5-flash-lite',
             'openrouter_api_key'    => '',
             'openrouter_model'      => 'openrouter/auto',
             'wpai_model'            => '',
@@ -4206,17 +4437,22 @@ class RAPLSAICH_Admin {
             'primary_color'         => '#007bff',
             'show_on_mobile'        => true,
             'ios_keyboard_fix'      => false,
+            'mobile_input_position' => 'bottom', // bottom | bottom_avoid | top
             'widget_theme'          => 'default',
             'dark_mode'             => false,
             'markdown_enabled'      => true,
             'show_feedback_buttons' => false,
             'sources_display_mode'  => 'matched',
+            'remove_unknown_links'  => false, // unlink own-site URLs in AI answers that don't exist
+            'remove_citation_links' => false, // drop source titles stuck to the end of sentences
+            'knowledge_slot_mode'   => 'matched_first', // matched_first | add | legacy
             // Where chat reply links open: '_blank' (new window/tab) or '_self' (same window).
             'link_target'           => '_blank',
 
             // Preset Question Buttons (chips shown under the welcome message)
             'preset_questions_enabled'    => false,
             'preset_questions_persistent' => false, // when true, also show after every bot reply
+            'preset_questions_typing_placeholder' => false, // type the preset questions into the empty input as a placeholder
             'preset_questions'            => [],
 
             // Glossary (proper nouns / brand terms protected from mistranslation)
@@ -4247,6 +4483,7 @@ class RAPLSAICH_Admin {
             'badge_show_on_posts'   => true,
             'badge_show_on_pages'   => true,
             'badge_show_on_archives' => true,
+            'badge_show_on_other'   => true,
             'badge_include_ids'     => '',
             'badge_exclude_ids'     => '',
             'excluded_pages'        => [],
@@ -4268,6 +4505,7 @@ class RAPLSAICH_Admin {
             'recaptcha_secret_key'  => '',
             'recaptcha_threshold'   => 0.5,
             'recaptcha_use_existing' => false,
+            'recaptcha_lazy'        => false,
             'recaptcha_fail_mode'   => 'open',
 
             // IP Trust
@@ -4372,72 +4610,32 @@ class RAPLSAICH_Admin {
         }
 
         $source = sanitize_text_field(wp_unslash($_POST['source'] ?? 'index'));
+        $source = $source === 'knowledge' ? 'knowledge' : 'index';
 
-        // Entries whose failure is permanent for the current content (too large,
-        // no text) are skipped so they cannot stall the batch loop; they return
-        // to the queue only when edited or cleared.
-        $skip_ids = $source === 'knowledge' ? RAPLSAICH_Knowledge::get_permanent_embed_failure_ids() : [];
+        $result = RAPLSAICH_Embedding_Generator::process_pending_batch($source);
 
-        if ($source === 'knowledge') {
-            $pending = RAPLSAICH_Knowledge::get_unembedded_entries(50, $skip_ids);
+        // Rows still missing after this pass (the button loop may stop on a
+        // rate limit or a row that keeps failing): let the background job
+        // continue from here, so it reaches 100% without more clicks.
+        if ($result['remaining'] > 0 && ($result['processed'] === 0 || $result['rate_limited'])) {
+            RAPLSAICH_Embedding_Generator::schedule_pending(
+                $result['rate_limited'] ? RAPLSAICH_Embedding_Generator::PENDING_RATE_LIMIT_DELAY : RAPLSAICH_Embedding_Generator::PENDING_INTERVAL
+            );
+        }
+
+        if ($result['processed'] === 0 && $result['remaining'] === 0) {
+            $message = __('All embeddings are up to date.', 'rapls-ai-chatbot');
         } else {
-            $pending = RAPLSAICH_Content_Index::get_unembedded_chunks(50);
-        }
-
-        if (empty($pending)) {
-            wp_send_json_success([
-                'processed' => 0,
-                'remaining' => 0,
-                'failed'    => $source === 'knowledge' ? count(RAPLSAICH_Knowledge::get_embed_errors()) : 0,
-                /* translators: embedding generation complete */
-                'message'   => __('All embeddings are up to date.', 'rapls-ai-chatbot'),
-            ]);
-        }
-
-        $texts = [];
-        $ids = [];
-        foreach ($pending as $row) {
-            $texts[] = ($row['title'] ?? '') . "\n" . ($row['content'] ?? '');
-            $ids[]   = (int) $row['id'];
-        }
-
-        $embeddings = $generator->generate_batch($texts);
-        $errors     = $generator->get_last_errors();
-
-        $processed = 0;
-        foreach ($embeddings as $i => $emb) {
-            $id = $ids[$i] ?? 0;
-            if ($emb && $id) {
-                $packed = RAPLSAICH_Vector_Search::pack_embedding($emb);
-                if ($source === 'knowledge') {
-                    RAPLSAICH_Knowledge::update_embedding($id, $packed, $generator->get_model());
-                    RAPLSAICH_Knowledge::clear_embed_error($id);
-                } else {
-                    RAPLSAICH_Content_Index::update_embedding($id, $packed, $generator->get_model());
-                }
-                $processed++;
-            } elseif ($source === 'knowledge' && $id) {
-                // Record why this entry did not embed, so the Knowledge Base
-                // screen can show a reason instead of silently indexing nothing.
-                RAPLSAICH_Knowledge::set_embed_error($id, $errors[$i] ?? 'api_error');
-            }
-        }
-
-        // Count remaining (excluding the permanently-failed entries we skip).
-        if ($source === 'knowledge') {
-            $remaining   = count(RAPLSAICH_Knowledge::get_unembedded_entries(1, RAPLSAICH_Knowledge::get_permanent_embed_failure_ids()));
-            $total_failed = count(RAPLSAICH_Knowledge::get_embed_errors());
-        } else {
-            $remaining    = count(RAPLSAICH_Content_Index::get_unembedded_chunks(1));
-            $total_failed = 0;
+            /* translators: 1: number processed, 2: number remaining */
+            $message = sprintf(__('Processed %1$d embeddings. %2$d remaining.', 'rapls-ai-chatbot'), $result['processed'], $result['remaining']);
         }
 
         wp_send_json_success([
-            'processed' => $processed,
-            'remaining' => $remaining,
-            'failed'    => $total_failed,
-            /* translators: 1: number processed, 2: number remaining */
-            'message'   => sprintf(__('Processed %1$d embeddings. %2$d remaining.', 'rapls-ai-chatbot'), $processed, $remaining),
+            'processed'    => $result['processed'],
+            'remaining'    => $result['remaining'],
+            'failed'       => $result['failed'],
+            'rate_limited' => $result['rate_limited'],
+            'message'      => $message,
         ]);
     }
 
@@ -4589,7 +4787,7 @@ class RAPLSAICH_Admin {
                         <strong><?php esc_html_e('Upgrade to Pro', 'rapls-ai-chatbot'); ?></strong>
                         <p><?php esc_html_e('Extend your AI chatbot with analytics, lead capture, automation, and more.', 'rapls-ai-chatbot'); ?></p>
                     </div>
-                    <a href="https://raplsworks.com/plugins/rapls-ai-chatbot-pro/" target="_blank" rel="noopener noreferrer" class="button button-primary">
+                    <a href="<?php echo esc_url(raplsaich_utm_url(raplsaich_pro_url(), 'settings', 'pro-page')); ?>" target="_blank" rel="noopener noreferrer" class="button button-primary">
                         <?php esc_html_e('Get Pro Version', 'rapls-ai-chatbot'); ?>
                     </a>
                 </div>
@@ -4624,10 +4822,12 @@ class RAPLSAICH_Admin {
 
                 <?php $this->render_feature_card(
                     __('Site Learning', 'rapls-ai-chatbot'),
-                    __('Enhance your AI with site-wide content indexing.', 'rapls-ai-chatbot'),
+                    // The free version learns the site automatically (Settings >
+                    // AI Settings); Pro adds the screen that controls it.
+                    __('Control what the bot learns from your site.', 'rapls-ai-chatbot'),
                     [
-                        __('Auto-learn site content on schedule', 'rapls-ai-chatbot'),
-                        __('Vector embedding for semantic search', 'rapls-ai-chatbot'),
+                        __('Choose content types and the learning schedule', 'rapls-ai-chatbot'),
+                        __('Exclude pages and manage learned pages', 'rapls-ai-chatbot'),
                         __('Enhanced HTML content extraction', 'rapls-ai-chatbot'),
                         __('WooCommerce product data auto-crawl', 'rapls-ai-chatbot'),
                     ],

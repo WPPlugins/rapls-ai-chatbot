@@ -102,7 +102,8 @@
             // bookmarkKey — initialized by Pro
             this.cacheElements();
             if (!this.container) return;
-            this.applyBrowserLanguagePlaceholders();
+            this.applyUiLanguage();
+            this.applyMobileInputPosition();
 
             // Inline mode: shortcode-embedded chatbot
             if (this.config.inlineMode) {
@@ -120,6 +121,10 @@
 
             // Pro features initialize here (registered by chatbot-pro.js)
             this.runProHook('init');
+
+            // Optional: type the preset questions into the empty input as an
+            // animated placeholder.
+            this.initTypingPlaceholder();
 
             // Deep-link: a ?raplsaich_q= (or ?q=) URL opens the chat and sends
             // that question automatically. Lets sites link "suggested questions"
@@ -203,39 +208,319 @@
         },
 
         /**
-         * Apply browser-language-based placeholders for input field.
-         * Overrides the server-side placeholder with a browser-locale-aware translation.
+         * Mark the container with the message box position chosen for the
+         * full-screen mobile view; the CSS does the rest.
          */
-        applyBrowserLanguagePlaceholders: function() {
-            if (!this.inputTextarea) return;
-            // Priority: 1) response_language setting (unless 'auto'), 2) site locale, 3) browser language
-            var configLang = (this.config.response_language || '').toLowerCase().split('-')[0];
-            var siteLang = (this.config.site_locale || '').toLowerCase().split('-')[0].split('_')[0];
-            var browserLang = (navigator.language || navigator.userLanguage || 'en').toLowerCase().split('-')[0];
-            var lang = (configLang && configLang !== 'auto') ? configLang : (siteLang || browserLang);
-            var placeholders = {
-                ja: 'メッセージを入力...',
-                en: 'Type a message...',
-                zh: '输入消息...',
-                ko: '메시지를 입력하세요...',
-                es: 'Escribe un mensaje...',
-                fr: 'Tapez un message...',
-                de: 'Nachricht eingeben...',
-                pt: 'Digite uma mensagem...',
-                it: 'Scrivi un messaggio...',
-                ru: 'Введите сообщение...',
-                ar: '...اكتب رسالة',
-                th: 'พิมพ์ข้อความ...',
-                vi: 'Nhập tin nhắn...'
-            };
-            var placeholder = placeholders[lang];
-            if (placeholder) {
-                this.inputTextarea.placeholder = placeholder;
-                // Update config.strings so voice input reset also uses the correct placeholder
-                if (this.config.strings) {
-                    this.config.strings.placeholder = placeholder;
+        applyMobileInputPosition: function() {
+            var pos = this.config.mobile_input_position;
+            if (pos === 'top' || pos === 'bottom_avoid') {
+                this.container.classList.add('raplsaich-mobile-input-' + pos.replace('_', '-'));
+            }
+        },
+
+        /**
+         * The visitor's language for the chat window's own texts: the fixed
+         * Response Language, or the browser language with "Auto-detect".
+         */
+        resolveUiLanguage: function() {
+            var cfg = String(this.config.ui_language || '').toLowerCase();
+            if (!cfg) {
+                // Config from an older server: fall back to the old rule.
+                var rl = String(this.config.response_language || '').toLowerCase();
+                cfg = rl || String(this.config.site_locale || 'en').toLowerCase().substring(0, 2);
+            }
+            if (cfg === 'auto') {
+                var nav = (navigator.languages && navigator.languages[0]) || navigator.language || navigator.userLanguage || 'en';
+                cfg = String(nav).toLowerCase();
+            }
+            return cfg.split(/[-_]/)[0] || 'en';
+        },
+
+        /**
+         * Show the chat window's own texts (buttons, notices, error messages)
+         * in the visitor's language. WordPress translates them only into the
+         * site language, and only when a language pack exists, so a visitor
+         * reading another language, or a site whose language has no pack,
+         * would otherwise see them in the wrong language. Uses the built-in
+         * table in chatbot-i18n.js; texts the site owner wrote are kept.
+         */
+        applyUiLanguage: function() {
+            var lang = this.resolveUiLanguage();
+            this.uiLanguage = lang;
+            this.uiLanguageOverridden = false;
+
+            var serverLang = String(this.config.strings_lang || '').toLowerCase();
+            var table = window.raplsaichI18n || {};
+            var dict = table[lang];
+            if (!dict || lang === serverLang) return;
+
+            var strings = this.config.strings || (this.config.strings = {});
+            for (var key in strings) {
+                if (Object.prototype.hasOwnProperty.call(strings, key) && typeof strings[key] === 'string' && dict[key]) {
+                    strings[key] = dict[key];
                 }
             }
+
+            // Error-code messages. Codes whose text comes from the server
+            // ("__use_server_message__") are replaced too, since the server
+            // writes them in the site language. Admins keep the server text,
+            // which can carry a request ID for support.
+            var ecKeys = {
+                session_expired: 'ec_session_expired',
+                timing_failed: 'ec_timing_failed',
+                rate_limited: 'error_rate_limit',
+                recaptcha_required: 'error_unavailable',
+                recaptcha_misconfigured: 'error_unavailable',
+                recaptcha_failed: 'ec_security_failed',
+                recaptcha_missing: 'ec_security_failed',
+                recaptcha_low_score: 'ec_security_check_failed',
+                recaptcha_unavailable: 'ec_recaptcha_unavailable',
+                origin_mismatch: 'error_unavailable',
+                honeypot_triggered: 'error_unavailable',
+                invalid_message: 'ec_invalid_message',
+                bot_request: 'ec_bot_request',
+                ai_auth_error: 'ec_ai_auth_error',
+                ai_model_unavailable: 'ec_ai_model_unavailable',
+                ai_unreachable: 'ec_ai_unreachable',
+                ai_provider_error: 'ec_ai_provider_error',
+                chat_failed: 'ec_chat_failed'
+            };
+            // Codes whose message the site owner wrote (add-ons list them in
+            // ui_keep_server_codes) keep that message.
+            var keep = this.config.ui_keep_server_codes || [];
+            var ecm = strings.error_code_messages;
+            if (ecm && typeof ecm === 'object') {
+                for (var code in ecm) {
+                    if (!Object.prototype.hasOwnProperty.call(ecm, code)) continue;
+                    var dk = ecKeys[code] || ('ec_' + code);
+                    if (!dict[dk] || keep.indexOf(code) !== -1) continue;
+                    if (ecm[code] === '__use_server_message__' && this.config.is_plugin_admin) continue;
+                    ecm[code] = dict[dk];
+                }
+            }
+
+            // Labels the widget template printed in the site language.
+            var c = this.container;
+            var set = function(selector, attrs, key) {
+                if (!c || !dict[key]) return;
+                var els = c.querySelectorAll(selector);
+                for (var i = 0; i < els.length; i++) {
+                    for (var j = 0; j < attrs.length; j++) {
+                        if (attrs[j] === 'text') {
+                            els[i].textContent = dict[key];
+                        } else if (els[i].hasAttribute(attrs[j])) {
+                            els[i].setAttribute(attrs[j], dict[key]);
+                        }
+                    }
+                }
+            };
+            set('.chatbot-badge', ['aria-label'], 'open_chat');
+            set('.chatbot-window', ['aria-label'], 'chat');
+            set('.bot-status', ['text'], 'online');
+            set('.chatbot-tts-toggle', ['aria-label'], 'tts');
+            set('.chatbot-new-conversation', ['aria-label', 'title'], 'new_conversation');
+            set('.chatbot-delete-history', ['aria-label', 'title'], 'delete_history');
+            set('.chatbot-close', ['aria-label'], 'close');
+            set('.chatbot-typing', ['aria-label'], 'typing');
+            set('.chatbot-image-preview img', ['alt'], 'preview');
+            set('.image-preview-remove', ['aria-label'], 'remove_image');
+            set('.chatbot-image-btn', ['aria-label'], 'upload_image');
+            set('.chatbot-screenshot-btn', ['aria-label'], 'screenshot');
+            set('.chatbot-mic-btn', ['aria-label'], 'voice_input');
+            set('.chatbot-input button[type="submit"]', ['aria-label'], 'send');
+            // Add-on markup: data-raplsaich-i18n="key" replaces the text,
+            // data-raplsaich-i18n-attr="aria-label:key,title:key" attributes.
+            if (c) {
+                var tagged = c.querySelectorAll('[data-raplsaich-i18n], [data-raplsaich-i18n-attr]');
+                for (var t = 0; t < tagged.length; t++) {
+                    var el = tagged[t];
+                    var tk = el.getAttribute('data-raplsaich-i18n');
+                    if (tk && dict[tk]) el.textContent = dict[tk];
+                    var pairs = (el.getAttribute('data-raplsaich-i18n-attr') || '').split(',');
+                    for (var p = 0; p < pairs.length; p++) {
+                        var kv = pairs[p].split(':');
+                        if (kv.length === 2 && dict[kv[1].trim()]) el.setAttribute(kv[0].trim(), dict[kv[1].trim()]);
+                    }
+                }
+            }
+            if (this.inputTextarea) {
+                if (dict.placeholder) this.inputTextarea.placeholder = dict.placeholder;
+                if (dict.message_input) this.inputTextarea.setAttribute('aria-label', dict.message_input);
+            }
+            if (this.window) this.window.setAttribute('lang', lang);
+            this.uiLanguageOverridden = true;
+        },
+
+        /**
+         * Type the preset questions into the empty input as a placeholder,
+         * one after another (enabled by the preset_typing_placeholder setting).
+         *
+         * Keeps running while the input has focus (the chat focuses it on
+         * open), but shows the normal placeholder whenever the input contains
+         * text and starts over once it is empty again, including after a send
+         * clears it. Long questions stay on one line and scroll to the left.
+         * Idles while the chat window is closed or the tab is hidden. Visitors
+         * with prefers-reduced-motion see the first question, without
+         * animation, cut to one line.
+         */
+        initTypingPlaceholder: function() {
+            if (!this.config.preset_typing_placeholder || !this.inputTextarea) return;
+
+            var questions = [];
+            var presets = this.config.preset_questions || [];
+            for (var i = 0; i < presets.length; i++) {
+                var item = presets[i] || {};
+                var leaves = Array.isArray(item.children) ? item.children : [item];
+                for (var j = 0; j < leaves.length; j++) {
+                    var q = leaves[j] && leaves[j].question ? String(leaves[j].question).trim() : '';
+                    if (q && questions.indexOf(q) === -1) questions.push(q);
+                }
+            }
+            if (!questions.length) return;
+
+            var self = this;
+            var input = this.inputTextarea;
+            var originalPlaceholder = input.placeholder || '';
+            var basePlaceholder = function() {
+                return (self.config.strings && self.config.strings.placeholder) || originalPlaceholder;
+            };
+
+            var reducedMotion = false;
+            try {
+                reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+            } catch (e) {
+                reducedMotion = false;
+            }
+
+            // The empty input is one line high, so a question that wraps
+            // would hide its second line. Measure the text and keep it on one
+            // line: while typing, drop characters from the start (the text
+            // scrolls to the left); for the static question, cut the end.
+            var ELLIPSIS = '\u2026';
+            var measureCtx = null;
+            var measureFont = '';
+            var textWidth = function(str) {
+                return measureCtx ? measureCtx.measureText(str).width : 0;
+            };
+            var availableWidth = function() {
+                var cs;
+                try {
+                    cs = window.getComputedStyle(input);
+                } catch (e) {
+                    return 0;
+                }
+                var width = input.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 4;
+                if (width <= 0) return 0;
+                var font = [cs.fontStyle, cs.fontVariant, cs.fontWeight, cs.fontSize, cs.fontFamily].join(' ');
+                if (!measureCtx) {
+                    try {
+                        measureCtx = document.createElement('canvas').getContext('2d');
+                    } catch (e) {
+                        measureCtx = null;
+                    }
+                    if (!measureCtx) return 0;
+                }
+                if (font !== measureFont) {
+                    measureCtx.font = font;
+                    measureFont = font;
+                }
+                return width;
+            };
+            var fitTail = function(str) {
+                var width = availableWidth();
+                if (!width || textWidth(str) <= width) return str;
+                var start = 1;
+                while (start < str.length && textWidth(ELLIPSIS + str.slice(start)) > width) start++;
+                return ELLIPSIS + str.slice(start);
+            };
+            var fitHead = function(str) {
+                var width = availableWidth();
+                if (!width || textWidth(str) <= width) return str;
+                var end = str.length - 1;
+                while (end > 0 && textWidth(str.slice(0, end) + ELLIPSIS) > width) end--;
+                return str.slice(0, end) + ELLIPSIS;
+            };
+
+            if (reducedMotion) {
+                // No animation: show the first question, cut to one line.
+                // Re-fit now and then, because the input has no width while
+                // the chat is closed and changes width with the window.
+                var showStatic = function() {
+                    if (!input.value && self.isOpen && !document.hidden) {
+                        var fitted = fitHead(questions[0]);
+                        if (input.placeholder !== fitted) input.placeholder = fitted;
+                    }
+                    setTimeout(showStatic, 1000);
+                };
+                input.placeholder = questions[0];
+                showStatic();
+                return;
+            }
+
+            var TYPE_MS = 55, ERASE_MS = 25, HOLD_MS = 2200, GAP_MS = 500, IDLE_MS = 400;
+            var state = { index: 0, chars: 0, deleting: false, paused: false };
+
+            var tick = function() {
+                // The visitor is typing (or a value was restored): show the
+                // normal placeholder and start the current question over once
+                // the input is empty again.
+                if (input.value) {
+                    if (!state.paused) {
+                        state.paused = true;
+                        state.chars = 0;
+                        state.deleting = false;
+                        input.placeholder = basePlaceholder();
+                    }
+                    setTimeout(tick, IDLE_MS);
+                    return;
+                }
+                if (state.paused) {
+                    state.paused = false;
+                    input.placeholder = '';
+                    setTimeout(tick, GAP_MS);
+                    return;
+                }
+                // Nothing to look at: wait without touching the DOM.
+                if (!self.isOpen || document.hidden) {
+                    setTimeout(tick, IDLE_MS);
+                    return;
+                }
+                var text = questions[state.index];
+                if (!state.deleting) {
+                    state.chars++;
+                    input.placeholder = fitTail(text.slice(0, state.chars));
+                    if (state.chars >= text.length) {
+                        state.deleting = true;
+                        setTimeout(tick, HOLD_MS);
+                    } else {
+                        setTimeout(tick, TYPE_MS);
+                    }
+                } else {
+                    state.chars--;
+                    input.placeholder = fitTail(text.slice(0, Math.max(0, state.chars)));
+                    if (state.chars <= 0) {
+                        state.deleting = false;
+                        state.chars = 0;
+                        state.index = (state.index + 1) % questions.length;
+                        setTimeout(tick, GAP_MS);
+                    } else {
+                        setTimeout(tick, ERASE_MS);
+                    }
+                }
+            };
+
+            // React at once to typing instead of waiting for the next tick.
+            input.addEventListener('input', function() {
+                if (input.value && !state.paused) {
+                    state.paused = true;
+                    state.chars = 0;
+                    state.deleting = false;
+                    input.placeholder = basePlaceholder();
+                }
+            });
+
+            input.placeholder = '';
+            setTimeout(tick, GAP_MS);
         },
 
         /**
@@ -277,7 +562,9 @@
          *  4. CSS !important を setProperty('important') で上書き
          */
         setupIosKeyboardFix: function() {
-            if (!this.config.ios_keyboard_fix) return;
+            // "Bottom, clear of the keyboard buttons" needs to know when the
+            // keyboard is open, so it turns this fix on as well.
+            if (!this.config.ios_keyboard_fix && this.config.mobile_input_position !== 'bottom_avoid') return;
             if (!window.visualViewport) return;
             if (this.config.inlineMode || this.config.embedMode) return;
 
@@ -290,8 +577,16 @@
                     self.container.style.removeProperty('height');
                     self.container.style.removeProperty('top');
                     self.container.style.removeProperty('bottom');
+                    self.container.classList.remove('raplsaich-kbd-open');
                     return;
                 }
+                // The on-screen keyboard shrinks the visual viewport well
+                // below the layout viewport; the URL bar alone does not.
+                // Firefox on iOS resizes the layout viewport too, so also
+                // treat a focused message box on a touch screen as "open".
+                var inputFocused = !!self.inputTextarea && document.activeElement === self.inputTextarea
+                    && (navigator.maxTouchPoints || 0) > 0;
+                self.container.classList.toggle('raplsaich-kbd-open', inputFocused || (window.innerHeight - vv.height) > 120);
                 // iOS が window を強制スクロールした場合の打ち消し
                 if ((window.scrollY || window.pageYOffset) !== 0) {
                     window.scrollTo(0, 0);
@@ -334,6 +629,11 @@
                     setTimeout(self._iosKbdApply, 600);
                 };
                 this.inputTextarea.addEventListener('focus', this._iosKbdFocus);
+                // Drop the keyboard state once the keyboard has closed.
+                this.inputTextarea.addEventListener('blur', function() {
+                    setTimeout(self._iosKbdApply, 50);
+                    setTimeout(self._iosKbdApply, 350);
+                });
             }
         },
 
@@ -597,6 +897,14 @@
                 }
             });
 
+            // reCAPTCHA on demand: start loading as soon as the visitor
+            // reaches for the input (covers inline mode, which never "opens").
+            if (this.config.recaptcha_lazy) {
+                this.inputTextarea.addEventListener('focus', function() {
+                    self._loadRecaptcha();
+                });
+            }
+
             // テキストエリア自動リサイズ
             this.inputTextarea.addEventListener('input', function() {
                 this.style.height = 'auto';
@@ -700,6 +1008,9 @@
             this.window.setAttribute('aria-hidden', 'false');
             this.window.inert = false;
             this.applyIosKeyboardFix();
+            if (this.config.recaptcha_lazy) {
+                this._loadRecaptcha();
+            }
 
             // セッション読み込み中は待機（loadSession完了後にcheckAndShowLeadFormが呼ばれる）
             if (this.sessionLoading) {
@@ -1045,32 +1356,16 @@
         showWelcomeMessage: function() {
             var welcomeMsg = this.config.welcome_message || 'Hello! How can I help you today?';
 
-            // Auto-detect: use per-language welcome message for browser language
-            if (this.config.response_language === 'auto') {
-                var browserLang = (navigator.language || navigator.userLanguage || 'en').substring(0, 2).toLowerCase();
-                var defaultTranslations = {
-                    en: 'Hello! How can I help you today?',
-                    ja: 'こんにちは！何かお手伝いできることはありますか？',
-                    zh: '您好！有什么可以帮助您的吗？',
-                    ko: '안녕하세요! 무엇을 도와드릴까요?',
-                    es: '¡Hola! ¿En qué puedo ayudarte hoy?',
-                    fr: 'Bonjour ! Comment puis-je vous aider aujourd\'hui ?',
-                    de: 'Hallo! Wie kann ich Ihnen heute helfen?',
-                    pt: 'Olá! Como posso ajudá-lo hoje?',
-                    it: 'Ciao! Come posso aiutarti oggi?',
-                    ru: 'Здравствуйте! Чем могу помочь?',
-                    ar: 'مرحبا! كيف يمكنني مساعدتك اليوم؟',
-                    th: 'สวัสดีครับ! มีอะไรให้ช่วยไหมครับ?',
-                    vi: 'Xin chào! Tôi có thể giúp gì cho bạn?',
-                };
-                var adminMessages = this.config.welcome_messages || {};
-                // Priority: 1) per-language admin message, 2) main welcome_message (kept as-is),
-                // 3) default translation (only when main message is unchanged from default)
-                if (adminMessages[browserLang]) {
-                    welcomeMsg = adminMessages[browserLang];
-                } else if (welcomeMsg === 'Hello! How can I help you today?' && defaultTranslations[browserLang]) {
-                    welcomeMsg = defaultTranslations[browserLang];
-                }
+            // Per-language welcome messages the admin wrote win; the default
+            // welcome text is shown in the visitor's language. A welcome
+            // message the admin changed is kept as written.
+            var uiLang = this.uiLanguage || this.resolveUiLanguage();
+            var adminMessages = this.config.welcome_messages || {};
+            var table = window.raplsaichI18n || {};
+            if (this.config.response_language === 'auto' && adminMessages[uiLang]) {
+                welcomeMsg = adminMessages[uiLang];
+            } else if (welcomeMsg === 'Hello! How can I help you today?' && table[uiLang] && table[uiLang].welcome) {
+                welcomeMsg = table[uiLang].welcome;
             }
 
             this.addMessage('bot', welcomeMsg);
@@ -1381,7 +1676,11 @@
                     // For rate_limited or __use_server_message__, prefer server message
                     var ecMapValue = ecMap[ec];
                     var errorMessage;
-                    if ((ec === 'rate_limited' || ecMapValue === '__use_server_message__') && error.message) {
+                    // The server writes its messages in the site language; when the
+                    // window shows another language, the mapped text is used instead.
+                    if (ec === 'rate_limited' && self.uiLanguageOverridden && ecMapValue) {
+                        errorMessage = ecMapValue;
+                    } else if ((ec === 'rate_limited' || ecMapValue === '__use_server_message__') && error.message) {
                         errorMessage = error.message;
                     } else if (ecMapValue === '__use_server_message__') {
                         // Sentinel with no server message — fall through to status fallback
@@ -1643,7 +1942,7 @@
          * reCAPTCHAトークンを取得
          * @param {string} action - reCAPTCHA action name (must match PHP expected_action)
          */
-        getRecaptchaToken: function(action) {
+        getRecaptchaToken: function(action, afterLoad) {
             var self = this;
 
             // reCAPTCHAが無効の場合は空のトークンを返す
@@ -1653,6 +1952,13 @@
 
             // grecaptchaが利用可能かチェック
             if (typeof grecaptcha === 'undefined' || !grecaptcha.execute) {
+                // On-demand mode: load it now and ask again once (afterLoad
+                // stops a loop when the script cannot load).
+                if (this.config.recaptcha_lazy && !afterLoad) {
+                    return this._loadRecaptcha().then(function() {
+                        return self.getRecaptchaToken(action, true);
+                    });
+                }
                 if (self.config.debug) console.warn('reCAPTCHA is not loaded');
                 return Promise.resolve('');
             }
@@ -1674,6 +1980,47 @@
                     resolve('');
                 }
             });
+        },
+
+        /**
+         * Loads Google's reCAPTCHA script once, when it is first needed
+         * (recaptcha_lazy: the chat is opened, its input is focused, or a
+         * token is requested). Resolves when grecaptcha is ready, or after
+         * 10 seconds or a load error, so a send never hangs; the caller then
+         * gets an empty token and the server decides.
+         */
+        _loadRecaptcha: function() {
+            var self = this;
+            if (typeof grecaptcha !== 'undefined' && grecaptcha.execute) {
+                return Promise.resolve();
+            }
+            if (this._recaptchaLoading) {
+                return this._recaptchaLoading;
+            }
+            this._recaptchaLoading = new Promise(function(resolve) {
+                var done = false;
+                var finish = function(ok) {
+                    if (done) return;
+                    done = true;
+                    // Let a later attempt try again after a failure.
+                    if (!ok) self._recaptchaLoading = null;
+                    resolve();
+                };
+                var script = document.createElement('script');
+                script.src = 'https://www.google.com/recaptcha/api.js?render=' + encodeURIComponent(self.config.recaptcha_site_key);
+                script.async = true;
+                script.onload = function() {
+                    if (typeof grecaptcha !== 'undefined' && grecaptcha.ready) {
+                        grecaptcha.ready(function() { finish(true); });
+                    } else {
+                        finish(false);
+                    }
+                };
+                script.onerror = function() { finish(false); };
+                setTimeout(function() { finish(typeof grecaptcha !== 'undefined' && !!grecaptcha.execute); }, 10000);
+                document.head.appendChild(script);
+            });
+            return this._recaptchaLoading;
         },
 
         /**

@@ -23,7 +23,7 @@ if (!defined('ABSPATH')) {
     <div class="raplsaich-pro-settings-banner">
         <span class="dashicons dashicons-star-filled"></span>
         <span><?php esc_html_e('Extend your AI chatbot with automation, analytics, and business-ready features.', 'rapls-ai-chatbot'); ?></span>
-        <a href="https://raplsworks.com/plugins/rapls-ai-chatbot-pro/" target="_blank" rel="noopener noreferrer" class="button">
+        <a href="<?php echo esc_url(raplsaich_utm_url(raplsaich_pro_url(), 'settings', 'pro-banner')); ?>" target="_blank" rel="noopener noreferrer" class="button">
             <?php esc_html_e('Learn More', 'rapls-ai-chatbot'); ?>
         </a>
     </div>
@@ -219,9 +219,6 @@ if (!defined('ABSPATH')) {
                     <?php esc_html_e('Reload this page now', 'rapls-ai-chatbot'); ?>
                 </a>
             </p>
-            <p class="raplsaich-onboarding__reload-note">
-                <?php esc_html_e('Until you reload, the settings form below still shows the previous values. Reload first so you do not accidentally overwrite the key you just saved.', 'rapls-ai-chatbot'); ?>
-            </p>
             <strong><?php esc_html_e('Next: add the chatbot to your site.', 'rapls-ai-chatbot'); ?></strong>
             <ul style="margin: 6px 0 0 18px;">
                 <li><?php esc_html_e('Insert the Gutenberg block "AI Chatbot" into any page or post.', 'rapls-ai-chatbot'); ?></li>
@@ -332,13 +329,26 @@ if (!defined('ABSPATH')) {
                         <tr>
                             <th scope="row"><?php esc_html_e('Model', 'rapls-ai-chatbot'); ?></th>
                             <td>
-                                <?php $openai_vision_models = $openai_provider->get_vision_models(); ?>
+                                <?php
+                                $openai_vision_models = $openai_provider->get_vision_models();
+                                $openai_saved_model   = $settings['openai_model'] ?? 'gpt-4o-mini';
+                                // A shut-down model is shown as the model actually answering
+                                // (and said so below); one taken off the list but still served
+                                // keeps its own option. Either way a save never quietly switches
+                                // the site to the first option.
+                                $openai_retirement    = RAPLSAICH_OpenAI_Provider::retirement($openai_saved_model);
+                                $openai_shown_model   = $openai_retirement ? $openai_retirement['to'] : $openai_saved_model;
+                                $openai_model_options = $openai_provider->get_available_models();
+                                if ($openai_shown_model !== '' && !isset($openai_model_options[$openai_shown_model])) {
+                                    $openai_model_options[$openai_shown_model] = $openai_shown_model;
+                                }
+                                ?>
                                 <select name="raplsaich_settings[openai_model]" id="raplsaich-openai-model"
-                                    data-initial-value="<?php echo esc_attr($settings['openai_model'] ?? 'gpt-4o-mini'); ?>">
-                                    <?php foreach ($openai_provider->get_available_models() as $value => $label): ?>
+                                    data-initial-value="<?php echo esc_attr($openai_shown_model); ?>">
+                                    <?php foreach ($openai_model_options as $value => $label): ?>
                                         <option value="<?php echo esc_attr($value); ?>"
-                                            data-vision="<?php echo esc_attr(in_array($value, $openai_vision_models, true) ? '1' : '0'); ?>"
-                                            <?php selected($settings['openai_model'] ?? 'gpt-4o-mini', $value); ?>>
+                                            data-vision="<?php echo esc_attr($openai_provider->is_vision_model((string) $value) ? '1' : '0'); ?>"
+                                            <?php selected($openai_shown_model, $value); ?>>
                                             <?php echo esc_html($label); ?>
                                         </option>
                                     <?php endforeach; ?>
@@ -346,6 +356,17 @@ if (!defined('ABSPATH')) {
                                 <button type="button" class="button raplsaich-refresh-models" data-provider="openai" title="<?php esc_attr_e('Refresh model list', 'rapls-ai-chatbot'); ?>">
                                     <span class="dashicons dashicons-update" style="vertical-align: middle;"></span>
                                 </button>
+                                <?php if ($openai_retirement) : ?>
+                                    <p class="description" style="color: #d63638;">
+                                        <?php echo esc_html(RAPLSAICH_Admin::retired_model_message('openai', $openai_saved_model, $openai_retirement)); ?>
+                                    </p>
+                                <?php endif; ?>
+                                <?php $raplsaich_scheduled = $openai_retirement ? null : RAPLSAICH_OpenAI_Provider::scheduled_retirement($openai_saved_model); ?>
+                                <?php if ($raplsaich_scheduled) : ?>
+                                    <p class="description" style="color: #b26200;">
+                                        <?php echo esc_html(RAPLSAICH_Admin::scheduled_retirement_message('openai', $openai_saved_model, $raplsaich_scheduled)); ?>
+                                    </p>
+                                <?php endif; ?>
                                 <p class="description raplsaich-vision-warning" style="display: none; color: #d63638;">
                                     <?php esc_html_e('Multimodal is enabled. Please select a vision-capable model.', 'rapls-ai-chatbot'); ?>
                                 </p>
@@ -390,10 +411,16 @@ if (!defined('ABSPATH')) {
                                 // the model that is actually answering, and say so below.
                                 $claude_retirement    = RAPLSAICH_Claude_Provider::retirement($claude_saved_model);
                                 $claude_shown_model   = $claude_retirement ? $claude_retirement['to'] : $claude_saved_model;
+                                // A model taken off the list but still served (Sonnet 4.5
+                                // until its retirement date) keeps its own option.
+                                $claude_model_options = $claude_provider->get_available_models();
+                                if ($claude_shown_model !== '' && !isset($claude_model_options[$claude_shown_model])) {
+                                    $claude_model_options[$claude_shown_model] = $claude_shown_model;
+                                }
                                 ?>
                                 <select name="raplsaich_settings[claude_model]" id="raplsaich-claude-model"
                                     data-initial-value="<?php echo esc_attr($claude_shown_model); ?>">
-                                    <?php foreach ($claude_provider->get_available_models() as $value => $label): ?>
+                                    <?php foreach ($claude_model_options as $value => $label): ?>
                                         <option value="<?php echo esc_attr($value); ?>"
                                             data-vision="<?php echo esc_attr(in_array($value, $claude_vision_models, true) ? '1' : '0'); ?>"
                                             <?php selected($claude_shown_model, $value); ?>>
@@ -407,6 +434,12 @@ if (!defined('ABSPATH')) {
                                 <?php if ($claude_retirement) : ?>
                                     <p class="description" style="color: #d63638;">
                                         <?php echo esc_html(RAPLSAICH_Admin::retired_claude_model_message($claude_saved_model, $claude_retirement)); ?>
+                                    </p>
+                                <?php endif; ?>
+                                <?php $raplsaich_scheduled = $claude_retirement ? null : RAPLSAICH_Claude_Provider::scheduled_retirement($claude_saved_model); ?>
+                                <?php if ($raplsaich_scheduled) : ?>
+                                    <p class="description" style="color: #b26200;">
+                                        <?php echo esc_html(RAPLSAICH_Admin::scheduled_retirement_message('claude', $claude_saved_model, $raplsaich_scheduled)); ?>
                                     </p>
                                 <?php endif; ?>
                                 <p class="description raplsaich-vision-warning" style="display: none; color: #d63638;">
@@ -445,13 +478,23 @@ if (!defined('ABSPATH')) {
                         <tr>
                             <th scope="row"><?php esc_html_e('Model', 'rapls-ai-chatbot'); ?></th>
                             <td>
-                                <?php $gemini_vision_models = $gemini_provider->get_vision_models(); ?>
+                                <?php
+                                $gemini_vision_models = $gemini_provider->get_vision_models();
+                                $gemini_saved_model   = $settings['gemini_model'] ?? 'gemini-3.5-flash-lite';
+                                // Same handling as OpenAI above.
+                                $gemini_retirement    = RAPLSAICH_Gemini_Provider::retirement($gemini_saved_model);
+                                $gemini_shown_model   = $gemini_retirement ? $gemini_retirement['to'] : $gemini_saved_model;
+                                $gemini_model_options = $gemini_provider->get_available_models();
+                                if ($gemini_shown_model !== '' && !isset($gemini_model_options[$gemini_shown_model])) {
+                                    $gemini_model_options[$gemini_shown_model] = $gemini_shown_model;
+                                }
+                                ?>
                                 <select name="raplsaich_settings[gemini_model]" id="raplsaich-gemini-model"
-                                    data-initial-value="<?php echo esc_attr($settings['gemini_model'] ?? 'gemini-2.0-flash'); ?>">
-                                    <?php foreach ($gemini_provider->get_available_models() as $value => $label): ?>
+                                    data-initial-value="<?php echo esc_attr($gemini_shown_model); ?>">
+                                    <?php foreach ($gemini_model_options as $value => $label): ?>
                                         <option value="<?php echo esc_attr($value); ?>"
-                                            data-vision="<?php echo esc_attr(in_array($value, $gemini_vision_models, true) ? '1' : '0'); ?>"
-                                            <?php selected($settings['gemini_model'] ?? 'gemini-2.0-flash', $value); ?>>
+                                            data-vision="<?php echo esc_attr(in_array($value, $gemini_vision_models, true) || strpos((string) $value, 'gemini-') === 0 ? '1' : '0'); ?>"
+                                            <?php selected($gemini_shown_model, $value); ?>>
                                             <?php echo esc_html($label); ?>
                                         </option>
                                     <?php endforeach; ?>
@@ -459,6 +502,17 @@ if (!defined('ABSPATH')) {
                                 <button type="button" class="button raplsaich-refresh-models" data-provider="gemini" title="<?php esc_attr_e('Refresh model list', 'rapls-ai-chatbot'); ?>">
                                     <span class="dashicons dashicons-update" style="vertical-align: middle;"></span>
                                 </button>
+                                <?php if ($gemini_retirement) : ?>
+                                    <p class="description" style="color: #d63638;">
+                                        <?php echo esc_html(RAPLSAICH_Admin::retired_model_message('gemini', $gemini_saved_model, $gemini_retirement)); ?>
+                                    </p>
+                                <?php endif; ?>
+                                <?php $raplsaich_scheduled = $gemini_retirement ? null : RAPLSAICH_Gemini_Provider::scheduled_retirement($gemini_saved_model); ?>
+                                <?php if ($raplsaich_scheduled) : ?>
+                                    <p class="description" style="color: #b26200;">
+                                        <?php echo esc_html(RAPLSAICH_Admin::scheduled_retirement_message('gemini', $gemini_saved_model, $raplsaich_scheduled)); ?>
+                                    </p>
+                                <?php endif; ?>
                                 <p class="description raplsaich-vision-warning" style="display: none; color: #d63638;">
                                     <?php esc_html_e('Multimodal is enabled. Please select a vision-capable model.', 'rapls-ai-chatbot'); ?>
                                 </p>
@@ -670,12 +724,99 @@ if (!defined('ABSPATH')) {
                                        value="<?php echo esc_attr($settings['compat_model'] ?? ''); ?>"
                                        class="regular-text" placeholder="qwen-plus">
                                 <p class="description">
-                                    <?php esc_html_e('Enter the chat model name exactly as your provider lists it. For Qwen: qwen-plus (recommended), qwen-turbo, or qwen-max. Other providers: deepseek-chat, glm-4-plus.', 'rapls-ai-chatbot'); ?>
+                                    <?php esc_html_e('Enter the chat model name exactly as your provider lists it. For Qwen: qwen-plus (recommended), qwen-turbo, or qwen-max. For other providers (DeepSeek, Zhipu GLM, and others), use the model name from the provider\'s model list.', 'rapls-ai-chatbot'); ?>
                                 </p>
                             </td>
                         </tr>
                     </table>
                 </div>
+
+                <!-- Site Learning (the on/off switch and a manual run; the full
+                     Site Learning screen with scope, schedule and the indexed list
+                     is registered by Pro) -->
+                <?php
+                $raplsaich_crawl_status = (new RAPLSAICH_Site_Crawler())->get_status();
+                $raplsaich_last_crawl   = $raplsaich_crawl_status['last_crawl_run'] ?: $raplsaich_crawl_status['last_crawl'];
+                ?>
+                <h3 id="site-learning" style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #ccd0d4;">
+                    <?php esc_html_e('Site Learning', 'rapls-ai-chatbot'); ?>
+                </h3>
+                <table class="form-table">
+                    <tr>
+                        <th scope="row"><?php esc_html_e('Site Learning', 'rapls-ai-chatbot'); ?></th>
+                        <td>
+                            <input type="hidden" name="raplsaich_settings[_site_learning_toggle]" value="1">
+                            <label>
+                                <input type="checkbox" name="raplsaich_settings[crawler_enabled]" value="1"
+                                    <?php checked(!empty($settings['crawler_enabled'])); ?>>
+                                <?php esc_html_e('Auto-learn site content', 'rapls-ai-chatbot'); ?>
+                            </label>
+                            <p class="description">
+                                <?php esc_html_e('The bot learns your published content (posts, pages and other public post types) so it can answer from it. Learning runs once a day, and a post is learned again when you update it.', 'rapls-ai-chatbot'); ?>
+                            </p>
+                            <p class="description">
+                                <?php esc_html_e('Indexed Pages', 'rapls-ai-chatbot'); ?>:
+                                <strong><?php echo esc_html(number_format_i18n((int) $raplsaich_crawl_status['indexed_count'])); ?></strong>
+                                &nbsp;|&nbsp;
+                                <?php esc_html_e('Last Crawl', 'rapls-ai-chatbot'); ?>:
+                                <strong><?php echo $raplsaich_last_crawl ? esc_html(mysql2date(get_option('date_format') . ' ' . get_option('time_format'), (string) $raplsaich_last_crawl)) : esc_html__('Never', 'rapls-ai-chatbot'); ?></strong>
+                            </p>
+                            <p>
+                                <button type="button" id="raplsaich-manual-crawl" class="button">
+                                    <?php esc_html_e('Run Learning Now', 'rapls-ai-chatbot'); ?>
+                                </button>
+                                <span id="crawl-status"></span>
+                            </p>
+                            <?php if (raplsaich_is_pro_active()) : ?>
+                                <p class="description">
+                                    <a href="<?php echo esc_url(admin_url('admin.php?page=raplsaich-crawler')); ?>"><?php esc_html_e('Open the Site Learning screen to choose content types and the schedule, and to manage learned pages.', 'rapls-ai-chatbot'); ?></a>
+                                </p>
+                            <?php else : ?>
+                                <p class="description">
+                                    <?php esc_html_e('Choosing content types and the schedule, and managing learned pages, are part of Rapls AI Chatbot Pro.', 'rapls-ai-chatbot'); ?>
+                                </p>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php esc_html_e('Links in Answers', 'rapls-ai-chatbot'); ?></th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="raplsaich_settings[remove_unknown_links]" value="1"
+                                    <?php checked(!empty($settings['remove_unknown_links'])); ?>>
+                                <?php esc_html_e('Remove links to pages on this site that do not exist', 'rapls-ai-chatbot'); ?>
+                            </label>
+                            <p class="description"><?php esc_html_e('AI models sometimes make up URLs. When on, every link to this site in an answer is checked against the learned pages and WordPress (posts, pages, media, category and tag archives) before the answer is shown. Links to pages that are not found are removed and only their text is kept. Links to other sites are not changed.', 'rapls-ai-chatbot'); ?></p>
+                            <label style="display: inline-block; margin-top: 10px;">
+                                <input type="checkbox" name="raplsaich_settings[remove_citation_links]" value="1"
+                                    <?php checked(!empty($settings['remove_citation_links'])); ?>>
+                                <?php esc_html_e('Remove page titles added to the end of sentences', 'rapls-ai-chatbot'); ?>
+                            </label>
+                            <p class="description"><?php esc_html_e('Some AI models put the title of a source page, often as a link, right after a sentence, as in "…to cut costs Heating." When on, such a title is removed together with its link: a link to a source page at the end of a sentence, a bracketed source such as "(Source: URL)", or a title in 【】. Links inside a sentence and after a colon are kept. A sentence that ends with a link whose text is exactly a page title, as in "Visit Contact.", also loses that link, so leave this off unless you see the problem.', 'rapls-ai-chatbot'); ?></p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="raplsaich_crawler_max_results"><?php esc_html_e('Reference Count', 'rapls-ai-chatbot'); ?></label></th>
+                        <td>
+                            <input type="number" id="raplsaich_crawler_max_results" name="raplsaich_settings[crawler_max_results]"
+                                   value="<?php echo esc_attr($settings['crawler_max_results'] ?? 3); ?>"
+                                   min="1" max="20" class="small-text">
+                            <p class="description"><?php esc_html_e('How many sources (learned pages and knowledge base entries) are given to the AI with each question. Values below 5 still use 5. When the same topic is spread over many pages, a higher number lets the answer draw on more of them, but every question sends more text to the AI and costs more. 8 to 10 suits most sites.', 'rapls-ai-chatbot'); ?></p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="raplsaich_knowledge_slot_mode"><?php esc_html_e('Knowledge Used on Every Question', 'rapls-ai-chatbot'); ?></label></th>
+                        <td>
+                            <?php $raplsaich_slot_mode = RAPLSAICH_Search_Engine::knowledge_slot_mode(); ?>
+                            <select id="raplsaich_knowledge_slot_mode" name="raplsaich_settings[knowledge_slot_mode]">
+                                <option value="matched_first" <?php selected($raplsaich_slot_mode, 'matched_first'); ?>><?php esc_html_e('Use what matches the question first (recommended)', 'rapls-ai-chatbot'); ?></option>
+                                <option value="add" <?php selected($raplsaich_slot_mode, 'add'); ?>><?php esc_html_e('Add it to what matches the question', 'rapls-ai-chatbot'); ?></option>
+                                <option value="legacy" <?php selected($raplsaich_slot_mode, 'legacy'); ?>><?php esc_html_e('Use the knowledge first (previous behavior)', 'rapls-ai-chatbot'); ?></option>
+                            </select>
+                            <p class="description"><?php esc_html_e('Active knowledge base entries, highest priority first, are given to the AI with every question, whatever was asked. Each answer uses as many sources as the Reference Count above (at least five). "Use what matches the question first" keeps at least three of them for pages and entries that match the question, such as a page that contains a name the visitor asked about, and fills the rest with that knowledge. "Add it to what matches the question" uses all of them for matches and adds the knowledge on top, which sends more text to the AI and costs more. "Use the knowledge first" is how earlier versions worked: on sites with five or more entries, matching pages could be left out.', 'rapls-ai-chatbot'); ?></p>
+                        </td>
+                    </tr>
+                </table>
 
                 <!-- Embedding Settings -->
                 <h3 style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #ccd0d4;">
@@ -1268,6 +1409,16 @@ if (!defined('ABSPATH')) {
                                     <?php esc_html_e('When on, the same preset chips reappear after each AI response — handy for navigation-style bots where visitors often jump between common topics. When off, the chips show only once after the welcome message.', 'rapls-ai-chatbot'); ?>
                                 </span>
                             </p>
+                            <p style="margin-top: 12px;">
+                                <label>
+                                    <input type="checkbox" name="raplsaich_settings[preset_questions_typing_placeholder]" value="1"
+                                        <?php checked($settings['preset_questions_typing_placeholder'] ?? false); ?>>
+                                    <?php esc_html_e('Type the preset questions into the empty message box, one after another', 'rapls-ai-chatbot'); ?>
+                                </label>
+                                <span class="description" style="display:block;margin-left:24px;color:#646970;">
+                                    <?php esc_html_e('Shows visitors what they can ask before they start typing. The animation pauses while the visitor is typing. Visitors who have reduced motion turned on see the first question without animation.', 'rapls-ai-chatbot'); ?>
+                                </span>
+                            </p>
                             <script>
                             (function() {
                                 var maxRows = 10;
@@ -1813,7 +1964,7 @@ if (!defined('ABSPATH')) {
                                     <?php echo esc_html(implode(', ', $pro_themes)); ?>
                                 </p>
                                 <p class="description">
-                                    <a href="https://raplsworks.com/plugins/rapls-ai-chatbot-pro/" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Upgrade to Pro to unlock all themes', 'rapls-ai-chatbot'); ?></a>
+                                    <a href="<?php echo esc_url(raplsaich_utm_url(raplsaich_pro_url(), 'settings', 'themes')); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Upgrade to Pro to unlock all themes', 'rapls-ai-chatbot'); ?></a>
                                 </p>
                                 <?php endif; ?>
                             </div>
@@ -1954,7 +2105,7 @@ if (!defined('ABSPATH')) {
                                     <?php else : ?>
                                         <span class="description">
                                             <span class="dashicons dashicons-star-filled" style="font-size: 14px; width: 14px; height: 14px; vertical-align: text-bottom; color: #667eea;"></span>
-                                            <a href="https://raplsworks.com/plugins/rapls-ai-chatbot-pro/" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Upgrade to Pro to customize the badge icon with presets, images, or emoji.', 'rapls-ai-chatbot'); ?></a>
+                                            <a href="<?php echo esc_url(raplsaich_utm_url(raplsaich_pro_url(), 'settings', 'badge-icon')); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Upgrade to Pro to customize the badge icon with presets, images, or emoji.', 'rapls-ai-chatbot'); ?></a>
                                         </span>
                                     <?php endif; ?>
                                 </div>
@@ -1989,7 +2140,7 @@ if (!defined('ABSPATH')) {
                             <?php else: ?>
                             <p class="description">
                                 <span class="dashicons dashicons-star-filled" style="color: #667eea; vertical-align: text-bottom;"></span>
-                                <a href="https://raplsworks.com/plugins/rapls-ai-chatbot-pro/" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Upgrade to Pro to enable dark mode for the chatbot.', 'rapls-ai-chatbot'); ?></a>
+                                <a href="<?php echo esc_url(raplsaich_utm_url(raplsaich_pro_url(), 'settings', 'dark-mode')); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Upgrade to Pro to enable dark mode for the chatbot.', 'rapls-ai-chatbot'); ?></a>
                             </p>
                             <?php endif; ?>
                         </td>
@@ -2010,6 +2161,18 @@ if (!defined('ABSPATH')) {
                             </label>
                             <p class="description">
                                 <?php esc_html_e('Keeps the close button visible when the on-screen keyboard is open on iPhone Safari. Uses the VisualViewport API. Disable if it conflicts with your theme.', 'rapls-ai-chatbot'); ?>
+                            </p>
+                            <?php $mobile_input_position = $settings['mobile_input_position'] ?? 'bottom'; ?>
+                            <p style="margin-top: 12px;">
+                                <label for="raplsaich_mobile_input_position"><?php esc_html_e('Message box position on phones', 'rapls-ai-chatbot'); ?></label><br>
+                                <select id="raplsaich_mobile_input_position" name="raplsaich_settings[mobile_input_position]">
+                                    <option value="bottom" <?php selected($mobile_input_position, 'bottom'); ?>><?php esc_html_e('Bottom', 'rapls-ai-chatbot'); ?></option>
+                                    <option value="bottom_avoid" <?php selected($mobile_input_position, 'bottom_avoid'); ?>><?php esc_html_e('Bottom, clear of the keyboard buttons', 'rapls-ai-chatbot'); ?></option>
+                                    <option value="top" <?php selected($mobile_input_position, 'top'); ?>><?php esc_html_e('Top, under the header', 'rapls-ai-chatbot'); ?></option>
+                                </select>
+                            </p>
+                            <p class="description">
+                                <?php esc_html_e('Applies when the chat fills the screen (480px wide or less). On iPhone, the buttons that float above the keyboard can cover the message box. "Bottom, clear of the keyboard buttons" adds space under the message box while the keyboard is open and turns on the keyboard fix above. "Top" moves the message box under the header, away from the keyboard.', 'rapls-ai-chatbot'); ?>
                             </p>
                         </td>
                     </tr>
@@ -2070,6 +2233,11 @@ if (!defined('ABSPATH')) {
                                     <input type="checkbox" name="raplsaich_settings[badge_show_on_archives]" value="1"
                                         <?php checked($settings['badge_show_on_archives'] ?? true); ?>>
                                     <?php esc_html_e('Archives (Category, Tag, Date, Author)', 'rapls-ai-chatbot'); ?>
+                                </label>
+                                <label style="display: block; margin-bottom: 6px;">
+                                    <input type="checkbox" name="raplsaich_settings[badge_show_on_other]" value="1"
+                                        <?php checked($settings['badge_show_on_other'] ?? true); ?>>
+                                    <?php esc_html_e('Other pages (products and other content types, attachments, 404)', 'rapls-ai-chatbot'); ?>
                                 </label>
                             </fieldset>
                             <p class="description"><?php esc_html_e('Uncheck to hide the chatbot on specific page types. Note: Include IDs below will override these settings.', 'rapls-ai-chatbot'); ?></p>
@@ -2257,6 +2425,19 @@ if (!defined('ABSPATH')) {
                             </label>
                             <p class="description">
                                 <?php esc_html_e('If another plugin (e.g., Contact Form 7) loads reCAPTCHA, avoid loading the script twice.', 'rapls-ai-chatbot'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php esc_html_e('Load reCAPTCHA', 'rapls-ai-chatbot'); ?></th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="raplsaich_settings[recaptcha_lazy]" value="1"
+                                    <?php checked($settings['recaptcha_lazy'] ?? false); ?>>
+                                <?php esc_html_e('Only when the chat is opened', 'rapls-ai-chatbot'); ?>
+                            </label>
+                            <p class="description">
+                                <?php esc_html_e('Google\'s reCAPTCHA script (about 700 KB on mobile) is then loaded when a visitor opens the chat or clicks into its input, not on every page load, so pages where nobody chats stay lighter. The first message waits a moment for it. reCAPTCHA v3 scores visitors partly from how they used the page before the check, so scores can be a little less accurate. Not used with "Use existing reCAPTCHA on the page".', 'rapls-ai-chatbot'); ?>
                             </p>
                         </td>
                     </tr>
@@ -2939,6 +3120,12 @@ if (!defined('ABSPATH')) {
             <?php submit_button(__('Save Settings', 'rapls-ai-chatbot')); ?>
         </div>
     </form>
+
+    <?php
+    // Time-limited promotion (Black Friday 2026). Outside the form and the
+    // tabs, so it never nests in the form; draws nothing outside its window.
+    RAPLSAICH_Promo_Notice::bf26()->render();
+    ?>
 </div>
 
 <!-- Settings JS loaded via wp_enqueue_script("raplsaich-admin-settings") -->

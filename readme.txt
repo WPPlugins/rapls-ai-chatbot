@@ -3,8 +3,8 @@
 Contributors: rapls
 Tags: ai chatbot, rag, chatbot, chatgpt, mcp
 Requires at least: 6.3
-Tested up to: 7.1
-Stable tag: 1.20.5
+Tested up to: 7.2
+Stable tag: 1.25.4
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -148,7 +148,7 @@ Yes. Google is moving Gemini API keys from the legacy "AIza" standard format to 
 Yes. Configure multiple providers in Settings and switch between them. WordPress 7.0 Connectors API also supports unified key management.
 
 = Does it crawl my entire site automatically? =
-Yes. Enable "Site Learning" in Settings to crawl published content (posts, pages, custom post types, WooCommerce products). Configure crawl scope and frequency.
+Yes. Site Learning is on by default: it learns your published posts, pages and other public post types once a day, and learns a post again when you update it. Turn it on or off, or run it right away, in Settings > AI Settings > Site Learning. Choosing which content types to learn and how often, excluding pages, managing the learned pages and learning WooCommerce product data are part of Pro.
 
 = Can I embed on external sites? =
 Yes. Configure cross-site embed in Display Settings. Use iframe or script loader.
@@ -157,7 +157,7 @@ Yes. Configure cross-site embed in Display Settings. Use iframe or script loader
 In Settings > AI Settings, Connectors UI appears if WP 7.0 is active. Register your Claude API key once; all Connectors-compatible plugins access it.
 
 = Is there conversation history? =
-Yes. Data Management tab lets you save/review all conversations. Configure retention period (30/90/365 days or indefinite).
+Yes. Conversations are saved in your WordPress database, and the Data Management tab sets how many days they are kept (0 keeps them indefinitely) or turns saving off. The usage dashboard shows conversation and message counts. The screen for browsing individual conversations is part of Pro.
 
 = Troubleshooting: chat not appearing? =
 * Verify API key is valid (test in Settings)
@@ -226,7 +226,7 @@ Used only if you select the "OpenAI-compatible" provider and enter a base URL. U
 
 = 6. Google reCAPTCHA v3 (Optional) =
 
-Used only if you enable reCAPTCHA in the plugin settings for spam protection. The visitor's IP address and interaction data are sent to Google for verification.
+Used only if you enable reCAPTCHA in the plugin settings for spam protection. The visitor's IP address and interaction data are sent to Google for verification. By default Google's script is loaded on every page that shows the chat; with "Load reCAPTCHA: Only when the chat is opened", it is loaded only when a visitor opens the chat or clicks into its input.
 
 * Service URL: [https://www.google.com/recaptcha/](https://www.google.com/recaptcha/)
 * Terms of Use: [https://policies.google.com/terms](https://policies.google.com/terms)
@@ -267,194 +267,162 @@ You can disable these features in the plugin settings:
 
 == Changelog ==
 
-= 1.20.5 =
-* Fixed: Claude Sonnet 4 and Claude Opus 4.1 were retired by Anthropic (June 15 and August 5, 2026) and stopped answering. Visitors saw "The AI model is currently unavailable. Please contact the site administrator.", and nothing in wp-admin said why. A site still set to a retired Claude model now sends its chats to the successor (Sonnet 4 to Sonnet 4.6, Opus 4 and 4.1 to Opus 4.6, Claude 3 Haiku models to Haiku 4.5), and wp-admin shows a notice until a model is chosen again. The saved setting is not changed for you. The same applies to a model typed in for a Pro bot.
-* Added: Claude Sonnet 4.6, now the recommended Sonnet model. Claude Sonnet 4 and Claude Opus 4.1 are removed from the model list.
-* Fixed: when the saved model was no longer in the list, the settings screen showed the first model instead, so saving the page for any other reason quietly switched the site to Claude Opus 4.6. It now shows the model that is actually answering.
-* Fixed: usage costs for Claude Haiku 4.5, the default model, were counted at three times the real price, and Claude Opus 4.5 and 4.6 were also priced wrongly, so the Pro monthly budget limit could stop the chat early. Prices now follow Anthropic's pricing page.
-* Changed: temperature is sent only to Claude models that accept it. Claude Opus 4.7 and later and Claude Sonnet 5 reject it, which matters for a model typed in for a Pro bot.
+= 1.25.4 =
+* Fixed: the "Pro" link in this plugin's row on the Plugins screen opened the English download page whatever your language was. It went through an old address that was redirected.
+* Changed: every link to the Pro page now opens the page in Japanese when your own WordPress language is Japanese, and in English otherwise, without a redirect.
+* Changed: links from the plugin to raplsworks.com (the Pro page and the manuals) carry a tag saying which link was followed. The plugin itself sends nothing because of this.
 
-= 1.20.4 =
-* Fixed: the Site Learning screen said it learns custom fields. Since 1.19.3 custom fields are not indexed unless a site names them with the raplsaich_crawl_indexed_meta_keys filter, so the description now lists posts, pages and custom post types only. The Japanese translation of the same sentence, which repeated itself, is corrected too.
+= 1.25.3 =
+* Changed: Rapls AI Chatbot runs on PHP 7.4 and later again. 1.25.2 required PHP 8.2; the code itself works on 7.4. PHP 8.2 or later is still recommended, because 7.4, 8.0 and 8.1 no longer receive security fixes.
+* Fixed: with MCP turned on, the WordPress Abilities API could not run the tools that take no input, such as get-site-info. A call without input was rejected as "input is not of type object". Tools whose input is all optional now accept a call without one.
+* Fixed: when a knowledge file could not be imported, the Knowledge screen showed only "Import failed. Please check the file format and try again." It now shows the reason, for example that a scanned PDF has no text to extract or that the file is too large.
 
-= 1.20.3 =
-* Fixed: an English question could pull in an unrelated page because an everyday word in it was enough for the keyword index to match. "I need a stairlift" searched for "need" as well, and "need" appears on most pages, so whichever page used it could come back as a result — and as a reference card. The English stopword list had 20 words and kept pronouns, prepositions, auxiliaries and opening verbs; it now covers them. Words that carry meaning on a real site (help, support, cost, price, service and the like) are deliberately still searched for. Japanese questions are unaffected.
-* Fixed: when every word of an English question was a stopword ("how do I know?"), the remaining text was glued together into one keyword ("howdoIknow") that matches nothing. The plugin now searches for nothing in that case and leaves the answer to vector search. Japanese, which is written without spaces, still joins the remaining text as before. Thanks to @slafever for the report that led to both.
+= 1.25.2 =
+* Fixed: when only some page types were selected under Settings > Display Settings > Page Type Display, the chat still appeared on pages of other kinds, such as WooCommerce products, attachments and the 404 page. A new "Other pages" option covers them. It is on by default, so nothing changes until you turn it off. Thanks to @awmaeder for the report.
 
-= 1.20.2 =
-* Fixed: with the Pro response cache and Pro message encryption both on, a repeated question could be answered with a long encrypted string (starting "encg:") instead of the reply. Every other place that reads stored messages decrypts them first; the cache lookup returned the stored row as-is. It now decrypts too, and an entry that cannot be decrypted is treated as a cache miss so a fresh answer is generated — encrypted text is never shown in the chat.
-* Fixed: when the reCAPTCHA secret key could no longer be decrypted (for example after the WordPress security salts changed), every chat message was refused and visitors only saw "This feature is currently unavailable." with no warning in wp-admin, because the decryption notice only checked the AI provider's API key. A separate notice now tells administrators to re-enter the reCAPTCHA secret key.
-* Improved: the decryption notice no longer claims a key "was most likely encrypted on another site" when the salts are unchanged. The recorded fingerprint belongs to whichever key was saved last, so it now lists every way a value can be left under an old key. Thanks to Sander Rombout for the detailed report.
+= 1.25.1 =
+* Fixed: since 1.25.0, some answers had page titles stuck to the end of sentences ("…to cut costs Heating."). More learned pages now reach the AI with each question, and some models copied the title and source link of each page into the answer. The AI is now told that these only show where a passage comes from, and that it may link a page on a word inside the sentence but not after it. Thanks to @awmaeder for the report.
+* Added: "Remove page titles added to the end of sentences" under Settings > AI Settings > Site Learning > Links in Answers, off by default. If titles still appear, it removes a link to a source page at the end of a sentence, a bracketed source such as "(Source: URL)", and a page title in 【】. Links inside a sentence and after a colon are kept.
+* Fixed: the Black Friday notice on the settings screen now ends on December 1, 2026, 20:00 JST (11:00 UTC), when the discount codes expire.
+* Changed: Rapls AI Chatbot now requires PHP 8.2 or later. PHP 7.4, 8.0 and 8.1 no longer receive security fixes. Sites on an older PHP version keep the version they have; WordPress does not offer this update until PHP is upgraded.
 
-= 1.20.1 =
-* Fixed: a request rejected as automated (added in 1.19.7) showed the vague "This feature is currently unavailable." message, because the `bot_request` error code had no entry in the message map. It now says the request looked automated and who to contact, which matters for the rare visitor whose browser is misidentified.
+= 1.25.0 =
+* Added: the chat window's own texts (buttons, notices and error messages) are shown in the visitor's language. WordPress translates them only into the site language, and only when a language pack exists, so a German site without a German pack showed them in English, and with Response Language set to "Auto-detect" a visitor reading another language saw them in the site language. Translations for the 13 response languages are now built in: with "Auto-detect" they follow the visitor's browser, otherwise the language you set. Texts you wrote yourself, such as the welcome message, are not changed. The translations are loaded only when they can be needed. Thanks to @awmaeder for the suggestion.
+* Added: "Reference Count" under Settings > AI Settings > Site Learning, so sites without Pro can choose how many sources (learned pages and knowledge base entries) each answer uses. A higher number helps when the same topic is spread over many pages.
+* Fixed: long questions gave worse answers than short ones. A word that appears on almost every page, such as the site or organisation name, counted as much as the word the question was about, so pages that only mentioned the name pushed out the pages that answered the question; on some sites the search never got past that word at all. Each word now counts by how rare it is on the site, words found on most pages are left out of the search, and the best matches are fetched first. Thanks to @awmaeder for the report.
+* Fixed: a high-priority knowledge base entry that shared a single word with the question could take the place of the page that answered it. Matches are now ordered by how much of the question they contain.
+* Fixed: each answer uses at least five sources, but only three learned pages were looked up, so the other places could only be filled with knowledge base entries.
+* Developer: the filters raplsaich_frontend_i18n_scripts and raplsaich_strings_language let add-ons add their own translations of chat window texts.
 
-= 1.20.0 =
-* Added: `RAPLSAICH_ENCRYPTION_KEY` — an optional wp-config.php constant that decouples the stored API key and Pro license from the WordPress security salts. Sites whose salts are rotated (by a security plugin, a failing object cache, or a restored database) lost both every few days and had to re-enter them. Define the constant and existing keys are re-encrypted with it on the next wp-admin request; they then survive any salt change. Nothing changes for sites that do not define it. See the FAQ for details.
-* Improved: the "API key decryption failed" notice now names the likely cause. It compares the current salts against a fingerprint recorded when the key was saved, so it can tell "your salts changed on <date>" apart from "your salts are unchanged, so this key was encrypted on another site" instead of listing both possibilities. Thanks to Sander Rombout for the detailed report.
+= 1.24.2 =
+* Fixed: on sites with five or more active knowledge base entries, answers could ignore the pages that matched the question. Every answer is built from up to five sources, and the knowledge base entries, which are added to every question whatever was asked, scored far higher than site pages and filled all five, so a page containing the exact name or term a visitor asked about never reached the AI. Adding a few large entries could make information that was found the day before disappear. Pages and entries that match the question now come first. Thanks to @awmaeder for the report and testing.
+* Added: Settings > AI Settings > Site Learning > "Knowledge Used on Every Question" chooses how the knowledge base shares those five places. "Use what matches the question first" (the default) keeps at least three for matches and fills the rest with knowledge. "Add it to what matches the question" uses all five for matches and adds the knowledge on top, which sends more text to the AI and costs more. "Use the knowledge first" keeps the previous behavior.
+* Changed: keyword and vector results are now combined by rank (Reciprocal Rank Fusion) instead of a weighted sum of their scores, so a page that matched the exact words of the question is no longer pushed out by pages that are only loosely similar in meaning.
 
-= 1.19.7 =
-* Fixed: search-engine crawlers that run JavaScript (for example Baiduspider-render) could create fake conversations. When a crawler followed a deep link such as `?raplsaich_q=…`, the question was sent automatically, so every crawl showed up under Conversations as a new visitor and triggered a real AI request. Each crawl gets a new session, so per-visitor limits did not stop it. Known crawlers and automated browsers no longer auto-send deep-link questions, and the server refuses chat requests from crawler User-Agents before the AI is called or anything is saved. Developers can adjust detection with the new raplsaich_is_bot_request filter. Thanks to xyp for the detailed report.
+= 1.24.1 =
+* Fixed: the "Links in Answers" option from 1.24.0 was only on the Site Learning screen, which appears only with Pro, so sites without Pro could not turn it on. It is now also under Settings > AI Settings > Site Learning. Both places change the same setting.
 
-= 1.19.6 =
-* Fixed: with the optional "iOS keyboard fix" enabled, opening the chat on desktop locked the background page at the top — the page could not be scrolled until the chat was closed. The scroll-cancel that keeps the mobile full-screen chat pinned was running on desktop too, where the widget is only a small floating panel. It is now limited to the mobile view, matching the body lock it belongs to. No effect unless "iOS keyboard fix" is turned on. Thanks to @slafever for the detailed report.
+= 1.24.0 =
+* Added: an option to remove links to pages on your own site that do not exist. AI models sometimes make up URLs, especially for posts. When it is on, every link to your site in an answer is checked against the learned pages and WordPress (posts, pages, media, category and tag archives) before the answer is saved and shown; links to pages that are not found are removed and only their text is kept. Links to other sites are not changed. Turn it on under Site Learning > Learning Settings > Links in Answers; it is off by default. Thanks to @awmaeder for the idea.
 
-= 1.19.5 =
-* Fixed: a reference card below an answer could point to an unrelated page when the answer was actually grounded in a different page found by vector search. Reference cards and the sources list only showed pages that keyword search matched, so a page found only by semantic (vector) search — often the very page the answer came from — could never appear, and a weaker keyword hit was shown in its place. Vector matches that clear the grounding score are now eligible for reference cards and sources, so the card reflects the page the answer is based on. Only affects sites with Vector Search enabled. Thanks to @slafever for the detailed report.
+= 1.23.1 =
+* Fixed: on themes that give every text box a minimum height (such as Cocoon on phones), the chat's message box was several lines tall. It is one line again.
+* Fixed: with the iOS Safari keyboard fix on, the page showed through between the chat window and the keyboard on iPhone Safari. That space now uses the chat's background color.
+* Fixed: "Bottom, clear of the keyboard buttons" did not add its space in Firefox on iPhone.
 
-= 1.19.4 =
-* Fixed: System Health showed "Last crawl: Never run yet" even though Site Learning was crawling on schedule and the content index was growing. The scheduled crawler runs incrementally — one batch per run, resuming across runs — but the "Last crawl" time was only recorded when an entire sweep finished (every post type, every batch). On sites where a sweep spans several runs (many post types, or a type with more than 100 posts) the field could sit at "Never run yet" for days while crawls were in fact running. Each crawl run now records its own timestamp, so the status reflects the most recent run. Thanks to @slafever for the detailed report.
+= 1.23.0 =
+* Added: a "Message box position on phones" option under Display Settings > Mobile Display, for when the chat fills the screen. On iPhone, the buttons that float above the keyboard could cover the message box. "Bottom, clear of the keyboard buttons" adds space under the message box while the keyboard is open, and "Top, under the header" moves the message box away from the keyboard. The default, "Bottom", keeps the current layout. Thanks to @awmaeder for the report and screenshots.
 
-= 1.19.3 =
-* Fixed: Site Learning (the site crawler) was adding third-party plugin metadata to the indexed content of a page, and it could surface in chatbot answers and reference cards. It walked every public custom field on a post and appended it under "Additional Info", filtering out only keys that start with an underscore. Plugins such as Rank Math SEO and page-builder themes store their data under plain keys (for example rank_math_focus_keyword or a theme's section layout flags), so that data slipped through and ended up in the knowledge base even though it never appeared in the page's visible content. The crawler no longer indexes arbitrary post meta; it indexes the title, excerpt, taxonomy terms, and page body. If you deliberately keep content in a custom field, you can opt specific keys back in with the new raplsaich_crawl_indexed_meta_keys filter. Run Site Learning again after updating to overwrite already-indexed pages. Thanks to @slafever for the detailed report.
+= 1.22.1 =
+* Fixed: on small screens, a preset question that was typed into the message box wrapped onto a second line that could not be seen. Long questions now stay on one line and scroll to the left as they are typed; with reduced motion turned on, the question is cut off with "…". Thanks to @awmaeder for the report.
 
-= 1.19.2 =
-* Fixed: In the cross-site script embed, the close (×) button did nothing on other domains, so visitors could not close the chat. The chat window notified the host page to close via a browser message addressed to the wrong origin (this plugin's own site instead of the page it was embedded on), so the browser dropped it. The embed now sends the message to the host page's own origin, and the close button works on any site. Embedding the chat on its own site was unaffected.
+= 1.22.0 =
+* Added: an option to type the preset questions into the empty message box, one after another, so visitors can see what they can ask before they start typing. It pauses while the visitor is typing, and visitors who have reduced motion turned on see the first question without animation. Turn it on under Chat Settings > Preset Question Buttons; it is off by default. Thanks to @awmaeder for the suggestion.
 
-= 1.19.1 =
-* Fixed: In the cross-site script embed, the Google reCAPTCHA v3 badge (shown when reCAPTCHA is enabled) could sit on top of the send button. Google pins the badge to the bottom-right corner, and the embedded chat window is narrow, so the badge landed right where the send button is. The badge is now lifted above the input bar so it no longer covers the send button. No change if you do not use reCAPTCHA.
+= 1.21.7 =
+* Fixed: embeddings did not reach 100% on their own. When the embedding provider's rate limit was reached (common on the Gemini free tier), "Generate Embeddings" stopped and site learning skipped the chunks, with nothing retrying them later. "Generate Embeddings" now waits and continues, and anything still missing is filled in by a background job every few minutes until it is done. Thanks to @awmaeder for the report.
+* Fixed: the "remaining" count while generating embeddings showed at most 1. It now shows the real number.
 
-= 1.19.0 =
-* Added: Large uploaded documents are now split into parts automatically. Until now a document had to fit the embedding model's single-request token limit or it would not embed; now the Knowledge Base splits a big TXT, MD, PDF, or DOCX into smaller parts on upload, and each part embeds on its own. You no longer need to cut a file up by hand before uploading. The Knowledge Base list shows the document as one item with a "parts embedded" badge, and deleting it removes every part. This also improves answers: the bot retrieves the most relevant passage of a long document instead of one blurred embedding of the whole thing. Existing entries are untouched — re-upload a document to split it.
+= 1.21.6 =
+* Fixed: on sites whose options table still uses the older "utf8" character set, no chatbot settings could be saved, including API keys. The settings contain an emoji (the default bot avatar 🤖), and such a table cannot store emoji, so the database rejected every save without an error. Emoji and other characters the table cannot hold are now stored as character references and read back as the original characters. Sites on "utf8mb4" are unchanged. Thanks to @awmaeder for the report and testing.
+* Added: a notice on the plugin's screens when the database rejects a settings save, instead of failing silently.
 
-= 1.18.1 =
-* Fixed: The bot avatar beside a message could occasionally render at full size (very large) on sites where a caching or CSS-optimization plugin combined and minified stylesheets. The avatar wrapper is now sized directly, so the icon stays at its intended size even if that one rule is dropped. If you see it oversized after updating, clear your caching plugin's cache once.
+= 1.21.5 =
+* Fixed: after the setup box at the top of the Settings page connected a Gemini or OpenRouter key, clicking "Save Settings" without reloading switched the AI provider and model back to their old values, so the key looked lost. The settings form now updates itself as soon as the connection succeeds. Thanks to @awmaeder for the report.
 
-= 1.18.0 =
-* **Fixed: embedding could loop indefinitely, sending requests to your provider without end.** The client kept asking for more as long as documents remained unembedded, so a single document that could never embed — one over the model's token limit, or a PDF with no extractable text — put the loop in a state it could not leave. On a metered API key that meant requests, and charges, with nothing to show for them. Permanent failures are now excluded from the next pass and the loop ends when it stops making progress. If you have uploaded a large document and left the Knowledge Base screen open, update.
-* Fixed: Knowledge Base entries that failed to embed used to index silently — you saw 0 chunks with no reason. Each entry that cannot be embedded now shows why on the Knowledge Base list (for example, "Too large to embed — split this entry into smaller documents", or an API-key/rate-limit note). Thanks to @publiastel for the clear report.
-* Improved: When you embed several documents at once and one is too large for the embedding model's single-request limit, the oversized document no longer sinks the whole batch. The rest embed normally, and only the oversized one is flagged. Split it into smaller entries and it will embed on the next run.
+= 1.21.4 =
+* Added: Settings > Security > "Load reCAPTCHA: Only when the chat is opened". Google's reCAPTCHA script (about 700 KB on mobile, which PageSpeed lists twice because reCAPTCHA loads it again in its own hidden frame) is then loaded when a visitor opens the chat or clicks into its input, instead of on every page load. Pages where nobody chats stay lighter. The first message, a lead form or an offline message waits for the script before sending. Off by default, so nothing changes until you switch it on. Thanks to @slafever for the report and measurements.
 
-= 1.17.0 =
-* Added: Optional HTML in the "Limit reached" message (Security, Usage Control). Turn on "Allow a safe HTML subset" to use links and basic emphasis in that message — for example, point a blocked visitor to a login or upgrade page: Please <a href="/login">log in</a> or go <a href="/vip">VIP</a>. Only a small allowlist is permitted (<a href>, <br>, <strong>, <em>); everything else is stripped on save, and the widget scrubs the message again before rendering. Off by default, so existing setups are unchanged.
+= 1.21.3 =
+* Fixed: conversation times ignored the WordPress timezone. The database server records conversation and message times in its own timezone, and the Conversations list, Conversation Details and the CSV export showed them without converting, so on hosts whose database runs in another timezone they were hours off. They are now shown in the timezone set in Settings > General, existing conversations included. The Knowledge list and the learned-pages list are corrected the same way. Thanks to @slafever for the report.
+* Fixed: the Conversations date filter and the "today" counts on the dashboard used the database server's day instead of the site's.
 
-= 1.16.2 =
-* Added: Badge label. You can now show a short line of text next to the launcher icon — for example "Contact us here" — so first-time visitors understand what the button does instead of seeing an icon alone. Set it under Settings, Badge Label; leave it empty to keep the icon-only circle. The label is hidden on phones to save space.
+= 1.21.2 =
+* Added: during Black Friday 2026 (November 26 to December 2), the Settings screen shows a short notice about the Rapls AI Chatbot Pro discount, with the end time in your site's timezone. It appears only on the Settings screen, only to administrators of sites without Pro, and not at all outside those dates. Each administrator can dismiss it for good, and the raplsaich_show_promo_notice filter turns it off. Nothing is loaded from outside the plugin.
+* Changed: while that notice is shown, the review request is held back, so the two never appear together. Once the notice is dismissed or the dates have passed, the review request returns under its usual conditions.
+* Added: a "Pro" link in this plugin's row on the Plugins screen while Pro is not active. The raplsaich_show_pro_row_link filter removes it.
 
-= 1.16.1 =
-* Fixed: With the OpenAI-compatible provider selected (e.g. Alibaba Qwen/DashScope), the chat widget returned "AI API key is not configured" even though the key was saved and Test Connection succeeded. The pre-send key check did not recognize the new provider and looked for an OpenAI key instead of the OpenAI-compatible one. Chat now reads the correct key. No settings changes are needed.
+= 1.21.1 =
+* Fixed: in the free version, Site Learning could not be turned back on once it was off. The switch was only on the Site Learning screen, which appears when the Pro add-on is installed, and the dashboard's "Run site learning" link led to the Knowledge page. Settings > AI Settings now has a Site Learning switch, the number of learned pages and the last run, and a "Run Learning Now" button. Choosing content types and the schedule, and managing learned pages, stay in Pro. Thanks to @solroed for the report.
+* Fixed: when Site Learning was on but its daily schedule had gone missing, learning stopped without any sign. The schedule is now restored the next time wp-admin is opened.
+* Changed: the readme now says which parts of Site Learning and conversation history are in the free version and which are in Pro, and describes the retention setting correctly (a number of days; 0 keeps conversations indefinitely).
 
-= 1.16.0 =
-* Added: OpenAI-compatible provider. Connect any service that speaks the OpenAI Chat Completions API — including Chinese providers such as Alibaba Tongyi Qwen (DashScope), DeepSeek, and Zhipu GLM — by entering a base URL, a model name, and an API key. Vector embeddings (RAG) are supported as well, so sites that cannot reach OpenAI or Gemini (for example inside mainland China) can run both chat and RAG on a domestic provider such as Qwen. When the embedding provider is set to Auto and chat runs on the OpenAI-compatible provider, embeddings use that same vendor. Changing the embedding provider now warns you to clear and regenerate embeddings.
-* Added: Deep-link auto-send. A URL such as `?raplsaich_q=your+question` (a plain `?q=` also works) opens the chatbot and sends that question automatically, with no typing or copy-paste — ideal for turning end-of-article "suggested questions" into one-click conversations. The question is shown as a normal visitor message, and the parameter is removed from the URL after sending so a refresh does not resend it.
+= 1.21.0 =
+* Fixed: Gemini 2.0 Flash, the default Gemini model, was shut down by Google on June 1, 2026, and Gemini 2.0 Flash-Lite and Gemini 3 Pro Preview have been shut down as well. A site still set to one of them now sends its chats to Google's replacement (Gemini 3.6 Flash, Gemini 3.1 Flash-Lite and Gemini 3.1 Pro Preview), and wp-admin says so until a model is chosen again. New installs use Gemini 3.5 Flash-Lite. The saved setting is not changed for you.
+* Fixed: OpenAI shut down o3-mini on October 1, 2026, and shuts down GPT-4.1 nano and o4-mini on October 23 and GPT-5, GPT-5 mini, GPT-5 nano, GPT-5 Pro and o3 on December 11. From each date, a site still set to one of these models sends its chats to OpenAI's replacement (GPT-5.6 Sol, Terra or Luna). Claude Sonnet 4.5, which Anthropic retires on November 30, 2026, moves to Claude Sonnet 5.5 the same way.
+* Added: a warning, on the settings screen and on the plugin's own admin screens, when the selected model has an announced retirement date. It says when, and which model will answer afterwards.
+* Added: GPT-6 Astra, GPT-6.1 Sol, GPT-6 Luna and GPT-5.6 Sol, Terra and Luna; Claude Sonnet 5.5 (now the recommended Sonnet) and Claude Opus 5.5; Gemini 3.8 Flash (now recommended), 3.7 Flash, 3.6 Flash, 3.5 Flash, 3.5 Flash-Lite and 3.1 Flash-Lite. Models that are shut down or scheduled to be are removed from the lists; a site still using one keeps it selected, and a save no longer switches it to the first model in the list.
+* Changed: retired Claude Sonnet and Opus models now go to Claude Sonnet 5.5 and Claude Opus 5.5 instead of the 4.6 models.
+* Changed: GPT-6 and Gemini 3 models are sent without temperature (GPT-6 rejects it, and Google advises against lowering it on Gemini 3) and get more room for thinking, so replies are not cut off. Claude models that think by default, such as Sonnet 5.5 and Opus 5.5, are asked for low effort.
+* Fixed: with web search on and nothing found in the site's content, Claude Opus 5.5 and Claude Fable 5.1 returned an error, because the plugin forced the search tool, which those models do not accept. They are now told to search in the prompt instead.
+* Fixed: the OpenAI-compatible list offered deepseek-chat, which DeepSeek discontinued on July 24, 2026, and glm-4-plus, which no longer answers; the OpenRouter list offered deepseek/deepseek-chat-v3, which does not exist. They are replaced by deepseek-flash, glm-5.3, qwen3.8-max and deepseek/deepseek-chat, and the OpenRouter Claude entry is now Claude Sonnet 4.6. The model field's help text no longer names DeepSeek or GLM models, which change too often.
+* Fixed: usage costs. GPT-4.1 models were counted at the GPT-4 price, up to 150 times too high, which could stop the chat early under Pro's monthly budget limit, and most current OpenAI, Claude and Gemini models had no price, so GPT-5.2 Pro, for example, was counted at about 1/280 of its cost. Prices now follow each provider's pricing page.
+* Changed: Model Fallback uses Gemini 3.1 Flash-Lite, and the free-tier setup picks a Gemini 3 Flash-Lite model, because Google now serves Gemini 2.5 only to projects that already used it.
 
-= 1.15.4 =
-* Fixed: the plugin header still read 1.15.2 while every other file said 1.15.3, so an installed 1.15.3 reported itself as 1.15.2 and WordPress kept offering the same update over and over. The header is the version WordPress compares, and it is now correct. The release check now compares all three places a version is written, so this cannot recur.
-* Display name shortened to "Rapls AI Chatbot – Self-Hosted RAG & MCP Server". The previous title ran to 92 characters, said "Chatbot" twice and listed four AI vendors — past the 80 the directory allows and into what the guidelines call readme spam. The vendor names have moved to the description, where they are still indexed.
-* The description in the plugin header no longer differs from the one in this readme; the Plugins screen and the directory now say the same thing.
-
-= 1.15.3 =
-* Fixed: On some themes a "Choose file / No file selected" upload control could appear at the bottom of the public chat widget. That control is a hidden image-upload input used only by the Pro add-on; it was kept out of sight by the HTML `hidden` attribute alone, which a theme's own CSS could override. It is now hidden with an explicit rule, matching the neighboring buttons, so it stays out of the visitor-facing chat regardless of theme.
-
-= 1.15.2 =
-* Fixed: With the Pro add-on active, a JavaScript error ("raplsaichLsGet is not defined") could appear as a chat message right after the bot replied. The consent-gated storage helpers live inside the free plugin's script scope and were not reachable from the Pro script; they are now shared through the public `RaplsaichChatbot` object. Affected Pro features included chat bookmarks, lead forms, offline messages, and conversion tracking.
-* Fixed: An error thrown by a Pro extension hook is no longer rendered as a bot message in the conversation. Hooks now run in isolation and failures are logged to the browser console instead.
-
-= 1.15.1 =
-* Changed: The Gemini fallback model (used by Model Fallback when the selected model hits its quota) is now `gemini-2.5-flash-lite` instead of the older `gemini-2.0-flash-lite`, so fallback stays on a current model generation. Override with the `raplsaich_fallback_model` filter.
-
-= 1.15.0 =
-* Added: Provider error visibility for admins — failed AI calls are classified (rate limit, timeout, authentication, quota/billing, server, unknown) and recorded with type, time, provider, model, and HTTP status only. The response body and API keys are never stored.
-* Added: In the admin conversation view, the message that triggered a failed AI call now carries an error badge; hovering shows the time, provider, model, and HTTP status.
-* Added: System Health now includes an "AI provider errors (24h)" row — counts by type plus the last occurrence and the model in use, so recurring provider problems surface without waiting for visitor reports.
-* Added: When rate-limit errors occur while a Gemini 3 preview model is selected, System Health shows a dismissible suggestion to switch to a stable model (such as Gemini 2.5 Flash) or enable Model Fallback.
-
-= 1.14.1 =
-* Fixed: Server-side chat errors (invalid API key, unavailable model, provider outage, quota exceeded) were all shown to visitors as the same generic "A temporary error occurred" message. Each cause now shows its own specific message, so site owners can tell immediately whether the API key, the model, or the provider is the problem.
-* Fixed: The custom quota error message (Settings → Messages) was never displayed in the chat widget — the generic server error masked it. It now reaches visitors as intended.
-* Improved: The default quota error message no longer says "Currently recharging" (which read like a service outage) — it now explains that the AI has reached its usage limit and suggests trying again later or contacting the site.
-
-= 1.14.0 =
-* Added: "Add to knowledge" button on every Unanswered Questions row — opens the knowledge form with the question prefilled, closing the record → improve loop in one click.
-* Added: "Create draft page" button for the generated FAQ — saves the draft as a WordPress page (draft status) and links straight to the editor.
-* Added: System Health panel on the dashboard — API key, cron schedules, crawl freshness, WP-Cron availability, content index, PHP mbstring, and a live REST API reachability probe.
-* Fixed: The dashboard FAQ generator now uses its own AJAX action (raplsaich_generate_faq_draft) so it no longer collides with the Pro knowledge-gap FAQ generator.
-
-= 1.13.0 =
-* Added: Visitor history deletion (Settings → Data Management, off by default) — shows a "Delete my chat history" button in the widget so each visitor can permanently remove their own stored conversation (privacy / GDPR friendly).
-* Added: Unanswered Questions report on the dashboard — questions the bot could not answer from site content are recorded (latest 50) with counts, so you know exactly which pages or knowledge entries to add next.
-* Added: FAQ draft generator on the dashboard — one click clusters the last 30 days of real visitor questions into an editable Markdown FAQ draft using your configured AI provider.
-* Added: The weekly summary email now includes the questions the bot could not answer this week (content-gap report).
-* Added: Google Analytics 4 events (Settings → Data Management, off by default) — fires chat open / message sent / response received events through your site's existing gtag.js. The plugin never loads gtag.js itself.
-* Added: WP-CLI commands — `wp raplsaich status`, `wp raplsaich cleanup`, `wp raplsaich crawl`, and `wp raplsaich unanswered [--clear]`.
-* Fixed: The weekly summary cron event is now cleared on uninstall.
-
-= 1.12.0 =
-* Added: Setup checklist on the dashboard — shows which of the three first-run steps (connect a provider, run site learning, first conversation) are done and links to the next one. Disappears once setup is complete.
-* Added: Demo preview in the "Start for free" panel — a scripted sample conversation shows how the widget looks and behaves before any API key is set.
-* Added: Industry starter templates (Settings → Chat Settings) — one click applies a ready-made system prompt and preset questions for hotels/tourism, shops, clinics/salons, professional services, or company sites.
-* Added: Page Context (Settings → AI Settings, on by default) — the page the visitor is currently viewing is included as context, so questions like "does this product ship overseas?" resolve against the right page.
-* Added: Monthly Cost Guard (Settings → Security) — set a monthly budget (USD); when the estimated month-to-date API cost reaches it, the bot replies with a fixed message instead of calling the AI and resumes next month. Admin notice from 80% of budget.
-* Added: Model Fallback (Settings → AI Settings, off by default) — when the selected model hits its quota, the reply is retried once with the same provider's lightweight model instead of showing an error to the visitor.
-* Added: Weekly Summary Email (Settings → Data Management, off by default) — conversation count, AI replies, estimated cost, and recent visitor questions, mailed to the site admin once a week.
-* Improved: The review request is now shown only after the chatbot has actually handled conversations (usage-based, dismissible once, plugin screens only) instead of purely time-based.
-
-= 1.11.1 =
-* Improved: When a message is blocked by a limit, the reply now explains which limit was hit — monthly message quota, credits (Pro), token limit (Pro), the daily per-visitor cap, or the short-term rate limit — instead of a single generic message. Each message is translatable and filterable (`rapls_usage_reason_message`). Optional setting to show the remaining allowance (off by default).
-
-= 1.11.0 =
-* Added: "Grounded Answers Only" mode (Settings → AI Settings). When on, if the knowledge base and site learning have no content relevant to a question, the bot replies that it could not find the information instead of answering from the model's general knowledge — reducing hallucination. The relevance threshold and the "not found" message are configurable; works across keyword and vector (RAG) search. Off by default; ignored when Web Search is on.
-* Added: "Usage Control" (Settings → Security) — an optional safety valve for your own API spend (BYOK) when the chatbot is open to guests or members. Caps total daily usage per guest and per logged-in user (separate from the per-IP rate limit). Counts are kept server-side and cannot be bypassed by the client; guests are identified by a salted hash (never a raw IP) with a configurable retention period and automatic cleanup. Role-based limits, per-user credits, and a usage dashboard are available in Pro.
-
-= 1.10.0 =
-* Added: "AI-smell score" for Japanese bot replies in the Conversations log. When enabled (Settings → Chat Settings), each Japanese reply gets a read-only score and a category breakdown (stiff connectives, over-emphatic vocabulary, monotone endings, and more) with in-text highlighting, so you can spot wording that sounds machine-written. It only detects and scores — replies are never altered, non-Japanese replies are skipped, and it makes no external calls. Banned vocabulary and weights are customizable via the `rapls_humanizer_*` filters.
-
-= 1.9.4 =
-* Changed: The feedback buttons (👍👎) on bot messages now default to OFF on new installs. You can turn them on anytime in Settings → Chat Settings → "Show feedback buttons". Existing sites keep their current setting.
-
-= 1.9.3 =
-* Added: Support for Google's new "AQ." Gemini API keys. Google AI Studio now issues keys in the new auth-key format (`AQ.Ab…`) instead of the legacy "AIza" standard keys, which Google is retiring (unrestricted standard keys rejected from 2026-06-19, all standard keys from 2026-09). Onboarding, key validation, and every Gemini API call (chat, model list, and site-learning embeddings) now accept and work with both formats.
-* Changed: Gemini requests now send the key in the `x-goog-api-key` header instead of the `?key=` query string — Google's recommended method, required for the new "AQ." keys, and it keeps the key out of server/proxy/CDN logs.
-* Added: An admin notice warns when your saved Gemini key is a legacy "AIza" standard key, with the retirement dates and how to migrate to an "AQ." key (or restrict the existing one). It clears automatically once an "AQ." key is saved.
-
-= 1.9.2 =
-* Added: The "Start for free" onboarding now offers two no-credit-card paths — OpenRouter free models and the Google Gemini free tier — so new users can pick the provider that fits. Either choice validates the key, runs a connection test, and auto-selects a working free model (Gemini defaults to `gemini-2.5-flash`).
-* Added: Clear in-panel disclosure for each free option, shown before you choose. The Gemini free tier may use submitted content to improve Google's models; the panel says so and points to paid tiers or other providers if you want your data excluded. OpenRouter free models carry an equivalent note that upstream data-handling varies.
-* Docs: Refreshed the description, Getting Started, and FAQ for the two free paths, and added a "Is my data private on the free options?" FAQ entry.
-
-= 1.9.1 =
-* Fixed: Chat window froze with no reply shown when the AI answered with a markdown table. The table separator-row regex rejected the standard GFM trailing pipe (`|---|---|`), and the paragraph fallback then looped forever on the unconsumed line, exhausting browser memory. Tables now render, and the renderer always makes forward progress on any input.
-* Fixed: Literal `<br>` tags that AI models emit inside markdown table cells now render as line breaks instead of showing as raw text.
-* Fixed: The Remove button for the OpenAI / Gemini API key had no effect on WordPress 7.0 sites. The "WordPress AI Client" RAG section renders duplicate hidden fields with the same names later in the DOM, so its delete-flag "0" and empty key field overrode the visible section's values on submit. Hidden provider sections are now excluded from form submission.
-* Improved: After the onboarding connection test succeeds, a prominent "Reload this page now" button appears (with auto-scroll and focus) so the saved provider and model are applied before any further edits to the settings form.
-
-= 1.9.0 =
-* Added: "Start for free" onboarding panel that appears on the Settings page when no provider API key has been saved. Walks new users from zero to a working chatbot in about a minute using an OpenRouter free API key (no credit card required). Key is encrypted (AES-256-GCM), provider auto-set to OpenRouter, and a concrete free model id (e.g. `openai/gpt-oss-120b:free`) is picked from the live `/v1/models` catalog and saved as the active model.
-* Added: Automatic 429 fallback for free models. When the active `:free` model is throttled upstream (Venice / NVIDIA / etc), the active model is marked as throttled for 10 minutes, an alternative `:free` model is picked from the catalog, persisted to settings, and the chat request is retried once. Paid models pass quota errors through unchanged.
-* Changed: Plugin description and search tags repositioned from "Claude-native RAG chatbot" to "self-hosted, BYOK, multi-provider" so the listing reflects the actual feature set (OpenAI, Anthropic Claude, Google Gemini, OpenRouter). Two new FAQ entries: "Do I need an API key?" and "Can I use it for free?".
-* Hardened: OpenRouter key validation now requires the `sk-or-` prefix and hits `/v1/auth/key` (real auth check) instead of `/v1/models` (which returns 200 for any string). The existing per-provider Test Connection button shares the fix.
-* Fixed: Rate-limit countdown badge no longer wipes the paper-plane SVG icon (the icon is restored when the cooldown ends), and the remaining-seconds text is now high-contrast white on the brand-color disc instead of blending with the disabled-gray background.
-* Added: Free-version manual (Japanese and English) gains a "Quick Start (run it for free)" section explaining the onboarding flow and rate-limit notes.
-
-= 1.8.2 =
-* Documentation: refreshed the plugin description, feature list, FAQ, and search tags. No functional changes.
-
-= 1.8.1 =
-* Fixed: "Undefined array key link_target" PHP warning emitted by the chatbot widget on sites where the link-target option had never been saved.
-
-= 1.8.0 =
-* Added: WordPress 7.0 "AI Client (Connectors)" provider — chat routes through wp_ai_client_prompt(); API keys and models are managed in Settings → Connectors instead of the plugin.
-* Added: Curated cross-provider model dropdown, plus an automatic one-shot retry without temperature for models (GPT-5 / o-series) that reject a custom value.
-* Fixed: API-key-decryption "please re-enter" notice now fires only when the active provider's own key is broken; the wpai path skips the plugin-side key pre-check.
-* Tested up to: WordPress 7.0.
-
-= 1.5.6 =
-* Response Language setting fix
-* Recommended for all users
-
-= 1.5.0 =
-* Major update: Gutenberg block, Abilities API, language auto-detect, OpenRouter
-
-= 1.4.0 =
-* Web search, cross-site embed, PDF/DOCX knowledge, vector embedding hybrid search
-
-= 1.3.0 =
-* Response caching, audit logs, conversion tracking, offline messages
-
-= 1.0.0 =
-* Initial release
+= Older versions =
+The changes in 1.20.5 and earlier are listed in the [1.20.5 readme](https://plugins.trac.wordpress.org/browser/rapls-ai-chatbot/tags/1.20.5/readme.txt).
 
 == Upgrade Notice ==
+
+= 1.25.4 =
+Links to the Pro page and the manuals open the right page for your language. Nothing changes in how the chatbot works.
+
+= 1.25.3 =
+Runs on PHP 7.4 and later again, lets MCP clients run tools that take no input, and shows why a knowledge file could not be imported.
+
+= 1.25.2 =
+Adds an "Other pages" option to Page Type Display, so the chat can be hidden on WooCommerce products, attachments and 404 pages.
+
+= 1.25.1 =
+Fixes page titles stuck to the end of sentences in some answers. Requires PHP 8.2 or later. Check your PHP version (Tools > Site Health > Info > Server) before updating.
+
+= 1.25.0 =
+Chat window texts in the visitor's language, and better answers to long questions. If you use Rapls AI Chatbot Pro, update it to 1.9.12 as well.
+
+= 1.24.2 =
+Answers use the pages that match the question again on sites with five or more knowledge base entries. The previous behavior can be restored in the settings.
+
+= 1.24.1 =
+The "Links in Answers" option can now be turned on without Pro, under Settings > AI Settings > Site Learning.
+
+= 1.24.0 =
+New option to remove made-up links to your own site from AI answers. Off by default.
+
+= 1.23.1 =
+Fixes a tall message box on some themes and the keyboard layout on iPhone.
+
+= 1.23.0 =
+New option to keep the message box clear of the iPhone keyboard buttons, or to place it at the top on phones. The default layout is unchanged.
+
+= 1.22.1 =
+Long preset questions in the message box now stay on one line on small screens.
+
+= 1.22.0 =
+New option to type the preset questions into the empty message box as an animated hint. Off by default.
+
+= 1.21.7 =
+Embeddings now finish on their own when the provider's rate limit is reached, instead of stopping part way.
+
+= 1.21.6 =
+Settings, including API keys, now save on sites whose database cannot store emoji.
+
+= 1.21.5 =
+Saving the settings right after the setup box connects a key no longer switches the AI provider back.
+
+= 1.21.4 =
+New option to load Google reCAPTCHA only when the chat is opened, instead of on every page load.
+
+= 1.21.3 =
+Conversation times are now shown in your site's timezone instead of the database server's.
+
+= 1.21.2 =
+Adds a dismissible Black Friday notice on the Settings screen (November 26 to December 2, 2026 only) and a Pro link in the plugin's row on the Plugins screen.
+
+= 1.21.1 =
+Sites on the free version can turn Site Learning on again: Settings > AI Settings now has a Site Learning switch and a "Run Learning Now" button.
+
+= 1.21.0 =
+Gemini 2.0 Flash, the former default, was shut down by Google; sites still using it resume on Gemini 3.6 Flash. Adds GPT-6, Claude Sonnet 5.5 and Opus 5.5 and Gemini 3.x, and warns before a selected model is retired.
 
 = 1.20.5 =
 If your site uses Claude Sonnet 4 or Claude Opus 4.1, which Anthropic has retired, chats resume on their successors after this update. Also corrects Claude usage costs, which were overcounted for Haiku 4.5.

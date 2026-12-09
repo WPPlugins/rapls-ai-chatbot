@@ -20,8 +20,8 @@ if (!defined('ABSPATH')) {
             ? 'https://raplsworks.com/rapls-ai-chatbot-manual-pro-ja/'
             : 'https://raplsworks.com/rapls-ai-chatbot-manual-pro-en/';
         ?>
-        <a href="<?php echo esc_url($free_docs); ?>" target="_blank" rel="noopener noreferrer" class="page-title-action"><?php esc_html_e('Free Docs', 'rapls-ai-chatbot'); ?></a>
-        <a href="<?php echo esc_url($pro_docs); ?>" target="_blank" rel="noopener noreferrer" class="page-title-action"><?php esc_html_e('Pro Docs', 'rapls-ai-chatbot'); ?></a>
+        <a href="<?php echo esc_url(raplsaich_utm_url($free_docs, 'settings', 'manual')); ?>" target="_blank" rel="noopener noreferrer" class="page-title-action"><?php esc_html_e('Free Docs', 'rapls-ai-chatbot'); ?></a>
+        <a href="<?php echo esc_url(raplsaich_utm_url($pro_docs, 'settings', 'manual')); ?>" target="_blank" rel="noopener noreferrer" class="page-title-action"><?php esc_html_e('Pro Docs', 'rapls-ai-chatbot'); ?></a>
     </h1>
 
     <?php if (!raplsaich_is_pro_active()): ?>
@@ -33,7 +33,7 @@ if (!defined('ABSPATH')) {
                 sprintf(
                     /* translators: %s: link to Pro page */
                     esc_html__('Unlock analytics, lead capture, scenarios, and more with %s.', 'rapls-ai-chatbot'),
-                    '<a href="https://raplsworks.com/plugins/rapls-ai-chatbot-pro/" target="_blank" rel="noopener noreferrer">Pro</a>'
+                    '<a href="' . esc_url(raplsaich_utm_url(raplsaich_pro_url(), 'settings', 'dashboard')) . '" target="_blank" rel="noopener noreferrer">Pro</a>'
                 ),
                 ['a' => ['href' => true, 'target' => true, 'rel' => true]]
             );
@@ -164,6 +164,7 @@ if (!defined('ABSPATH')) {
                         <span class="status-badge status-<?php echo esc_attr( !empty($settings['crawler_enabled']) ? 'ok' : 'off' ); ?>">
                             <?php echo !empty($settings['crawler_enabled']) ? esc_html__('Enabled', 'rapls-ai-chatbot') : esc_html__('Disabled', 'rapls-ai-chatbot'); ?>
                         </span>
+                        <a href="<?php echo esc_url(raplsaich_is_pro_active() ? admin_url('admin.php?page=raplsaich-crawler') : admin_url('admin.php?page=raplsaich-settings#tab-ai')); ?>" style="margin-left: 6px;"><?php esc_html_e('Settings', 'rapls-ai-chatbot'); ?></a>
                     </td>
                 </tr>
                 <tr>
@@ -183,7 +184,7 @@ if (!defined('ABSPATH')) {
                 <p><?php
                 printf(
                     /* translators: %s: the Gemini preview model currently selected */
-                    esc_html__('Rate-limit errors occurred in the last 24 hours while using %s. Gemini 3 preview models have strict usage limits — consider switching to a stable model such as Gemini 2.5 Flash, or enabling Model Fallback (Settings → AI Settings).', 'rapls-ai-chatbot'),
+                    esc_html__('Rate-limit errors occurred in the last 24 hours while using %s. Gemini 3 preview models have strict usage limits — consider switching to a stable model such as Gemini 3.8 Flash, or enabling Model Fallback (Settings → AI Settings).', 'rapls-ai-chatbot'),
                     '<code>' . esc_html($gemini3_notice_model) . '</code>'
                 );
                 ?></p>

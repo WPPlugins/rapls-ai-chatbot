@@ -4,7 +4,7 @@
  * Plugin Name:       Rapls AI Chatbot – Self-Hosted RAG & MCP Server
  * Plugin URI:        https://raplsworks.com/plugins/rapls-ai-chatbot/
  * Description:       Answers from your own posts and pages, says so when it doesn't know, and stops at the spending limit you set. Works with OpenAI, Claude or Gemini.
- * Version:           1.20.5
+ * Version:           1.25.4
  * Requires at least: 6.3
  * Requires PHP:      7.4
  * Author:            Rapls
@@ -37,10 +37,48 @@ if (!defined('ABSPATH')) {
 
 // Version: single source of truth in includes/version.php
 require_once __DIR__ . '/includes/version.php';
-define('RAPLSAICH_BUILD', '6d23411'); // Auto-replaced by git archive (export-subst)
+define('RAPLSAICH_BUILD', 'a69a5e4-dirty'); // Auto-replaced by git archive (export-subst)
 define('RAPLSAICH_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('RAPLSAICH_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('RAPLSAICH_PLUGIN_BASENAME', plugin_basename(__FILE__));
+// The Pro product page. Every link to it uses this constant.
+// The English page. In the admin, use raplsaich_pro_url(), which picks the
+// page in the administrator's own language.
+define('RAPLSAICH_PRO_URL', 'https://raplsworks.com/rapls-ai-chatbot-en/');
+
+/**
+ * The Pro page on raplsworks.com, in the administrator's language.
+ *
+ * @return string
+ */
+function raplsaich_pro_url() {
+    return (0 === strpos((string) get_user_locale(), 'ja'))
+        ? 'https://raplsworks.com/rapls-ai-chatbot-ja/'
+        : RAPLSAICH_PRO_URL;
+}
+
+/**
+ * Tag a raplsworks.com link so a visit from inside the plugin can be told
+ * apart in the site's analytics. Nothing is sent: the tags are part of the
+ * link the administrator chooses to follow, and name only where it sits.
+ * Only for raplsworks.com -- never WordPress.org, GitHub or anyone else.
+ *
+ * @param string $url     raplsworks.com URL (an existing query string is kept).
+ * @param string $medium  Where the link sits: settings, plugin-row, ...
+ * @param string $content Which of several links in the same place, if any.
+ * @return string Unescaped; pass it through esc_url() on output.
+ */
+function raplsaich_utm_url($url, $medium, $content = '') {
+    $args = [
+        'utm_source'   => 'plugin',
+        'utm_medium'   => $medium,
+        'utm_campaign' => 'rapls-ai-chatbot',
+    ];
+    if ('' !== $content) {
+        $args['utm_content'] = $content;
+    }
+    return add_query_arg($args, $url);
+}
 
 /**
  * Plugin activation handler
@@ -517,7 +555,24 @@ add_filter('plugin_action_links_' . RAPLSAICH_PLUGIN_BASENAME, 'raplsaich_plugin
  */
 function raplsaich_plugin_row_meta($plugin_meta, $plugin_file)
 {
-    if ($plugin_file === RAPLSAICH_PLUGIN_BASENAME && raplsaich_is_pro_active()) {
+    if ($plugin_file !== RAPLSAICH_PLUGIN_BASENAME) {
+        return $plugin_meta;
+    }
+
+    // A link to the Pro product page, in this plugin's own row only, while Pro
+    // is not active.
+    /**
+     * Filter whether the plugin list row shows the link to the Pro page.
+     *
+     * @param bool $show Default true.
+     */
+    if (!raplsaich_is_pro_active() && apply_filters('raplsaich_show_pro_row_link', true)) {
+        $pro_url = raplsaich_utm_url(raplsaich_pro_url(), 'plugin-row');
+        $plugin_meta[] = '<a href="' . esc_url($pro_url) . '" target="_blank" rel="noopener noreferrer">' .
+            esc_html__('Pro', 'rapls-ai-chatbot') . '</a>';
+    }
+
+    if (raplsaich_is_pro_active()) {
         $last_key = array_key_last($plugin_meta);
         if ($last_key !== null) {
             $plugin_meta[$last_key] .= '<br><span style="color: #d63638;">' .

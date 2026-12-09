@@ -163,7 +163,7 @@ function raplsaich_get_max_context_chars(): int {
             return 40000;
 
         case 'gemini':
-            $model = $settings['gemini_model'] ?? 'gemini-2.0-flash';
+            $model = $settings['gemini_model'] ?? 'gemini-3.5-flash-lite';
             if (strpos($model, 'flash-lite') !== false) {
                 return 15000;
             }
@@ -270,6 +270,131 @@ function raplsaich_inject_current_date($system_prompt) {
 }
 
 /**
+ * Whether a model retirement dated $date has taken effect.
+ *
+ * The providers' retired-model tables list a retirement as soon as it is
+ * announced; the model keeps answering until that day, so it is not swapped
+ * for its successor before then. An empty date means "already retired".
+ *
+ * @param string $date Retirement date (Y-m-d), or ''.
+ */
+function raplsaich_retirement_in_effect(string $date): bool {
+    if ($date === '') {
+        return true;
+    }
+    return wp_date('Y-m-d') >= $date;
+}
+
+/**
+ * The row of a retired-model table for a model whose retirement is announced
+ * but still ahead, or null. Used to warn the admin before the switch happens.
+ *
+ * @param array  $table A provider's (filtered) retired-model table.
+ * @param string $model Model ID.
+ * @return array{to: string, retired: string}|null
+ */
+function raplsaich_scheduled_retirement(array $table, string $model): ?array {
+    if (!isset($table[$model]['to'])) {
+        return null;
+    }
+    $date = (string) ($table[$model]['retired'] ?? '');
+    if ($date === '' || raplsaich_retirement_in_effect($date)) {
+        return null;
+    }
+    return $table[$model];
+}
+
+/**
+ * Unix timestamps for DATETIME values the database wrote itself.
+ *
+ * Conversation, message, knowledge and index rows get their times from
+ * MySQL (DEFAULT CURRENT_TIMESTAMP, NOW()), which uses the database server's
+ * timezone, not the site's. UNIX_TIMESTAMP() reads them back in that same
+ * timezone, daylight saving included, so each value converts correctly no
+ * matter when it was written. Values are converted in one query per chunk
+ * and remembered for the request.
+ *
+ * If the query fails, a value is read as site-local time, which is how
+ * these times were shown before.
+ *
+ * @param string[] $values DATETIME strings (Y-m-d H:i:s).
+ * @return array<string, int> Value => Unix timestamp (0 for empty/invalid).
+ */
+function raplsaich_db_datetimes_to_timestamps(array $values): array {
+    static $cache = [];
+    global $wpdb;
+
+    $todo = [];
+    foreach ($values as $value) {
+        $value = (string) $value;
+        if (isset($cache[$value])) {
+            continue;
+        }
+        if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $value) || strpos($value, '0000-00-00') === 0) {
+            $cache[$value] = 0;
+            continue;
+        }
+        $todo[$value] = true;
+    }
+
+    foreach (array_chunk(array_keys($todo), 100) as $chunk) {
+        $columns = implode(', ', array_fill(0, count($chunk), 'UNIX_TIMESTAMP(%s)'));
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $row = $wpdb->get_row($wpdb->prepare("SELECT {$columns}", ...$chunk), ARRAY_N);
+        foreach ($chunk as $i => $value) {
+            $ts = is_array($row) ? (int) ($row[$i] ?? 0) : 0;
+            $cache[$value] = $ts > 0 ? $ts : (int) mysql2date('U', $value);
+        }
+    }
+
+    $out = [];
+    foreach ($values as $value) {
+        $out[(string) $value] = $cache[(string) $value] ?? 0;
+    }
+    return $out;
+}
+
+/**
+ * Format a database-written DATETIME (see raplsaich_db_datetimes_to_timestamps())
+ * in the site's timezone. Pass every value on the screen to
+ * raplsaich_db_datetimes_to_timestamps() first to convert them in one query.
+ *
+ * @param string|null $value  DATETIME string.
+ * @param string      $format PHP date format.
+ * @return string Formatted time, or '' for an empty/invalid value.
+ */
+function raplsaich_format_db_datetime(?string $value, string $format = 'Y/m/d H:i'): string {
+    $ts = raplsaich_db_datetimes_to_timestamps([(string) $value])[(string) $value] ?? 0;
+    return $ts > 0 ? wp_date($format, $ts) : '';
+}
+
+/**
+ * The database-timezone DATETIME for a moment, for comparing with values the
+ * database wrote itself (e.g. a date filter typed in the site's timezone).
+ *
+ * @param int $timestamp Unix timestamp.
+ * @return string DATETIME in the database's timezone.
+ */
+function raplsaich_timestamp_to_db_datetime(int $timestamp): string {
+    global $wpdb;
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+    $value = $wpdb->get_var($wpdb->prepare('SELECT FROM_UNIXTIME(%d)', $timestamp));
+    return is_string($value) && $value !== '' ? substr($value, 0, 19) : wp_date('Y-m-d H:i:s', $timestamp);
+}
+
+/**
+ * The database-timezone DATETIME for a time typed in the site's timezone
+ * (e.g. the start of a date filter), for comparing with created_at.
+ *
+ * @param string $local DATETIME in the site's timezone (Y-m-d H:i:s).
+ * @return string DATETIME in the database's timezone; $local itself if it is not a valid time.
+ */
+function raplsaich_site_datetime_to_db_datetime(string $local): string {
+    $time = date_create_immutable($local, wp_timezone());
+    return $time ? raplsaich_timestamp_to_db_datetime($time->getTimestamp()) : $local;
+}
+
+/**
  * Normalize a user-supplied OpenAI-compatible base URL to its root.
  *
  * Users often paste the full endpoint (e.g. .../compatible-mode/v1/embeddings)
@@ -316,7 +441,7 @@ function raplsaich_create_ai_provider(array $settings, ?array $bot_config = null
         case 'gemini':
             $provider = new RAPLSAICH_Gemini_Provider();
             $provider->set_api_key(raplsaich_decrypt_api_key($settings['gemini_api_key'] ?? ''));
-            $provider->set_model(!empty($bot_model) ? $bot_model : ($settings['gemini_model'] ?? 'gemini-2.0-flash'));
+            $provider->set_model(!empty($bot_model) ? $bot_model : ($settings['gemini_model'] ?? 'gemini-3.5-flash-lite'));
             break;
 
         case 'openrouter':
@@ -573,4 +698,105 @@ function raplsaich_encryption_diagnosis(): array {
     $result['key_changed']  = $state['key_fp'] !== substr(hash('sha256', raplsaich_encryption_key()), 0, 16);
 
     return $result;
+}
+
+/**
+ * Whether the options table can only hold 3-byte UTF-8 ("utf8" / "utf8mb3").
+ *
+ * Such a column cannot store emoji or other characters above U+FFFF, and
+ * wpdb refuses to write a value that contains one: update_option() returns
+ * false and nothing is saved. The default bot avatar is an emoji, so on these
+ * sites the whole settings array silently failed to save.
+ */
+function raplsaich_options_need_4byte_encoding(): bool {
+    static $need = null;
+    if ($need === null) {
+        global $wpdb;
+        $charset = $wpdb->get_col_charset($wpdb->options, 'option_value');
+        $need = ('utf8' === $charset);
+    }
+    return $need;
+}
+
+/**
+ * Replace characters above U+FFFF with numeric references (&#x1f916;) in a
+ * string or nested array, so a 3-byte UTF-8 column can store them.
+ *
+ * @param mixed $value Settings value.
+ * @return mixed
+ */
+function raplsaich_encode_4byte_chars($value) {
+    if (is_array($value)) {
+        return array_map('raplsaich_encode_4byte_chars', $value);
+    }
+    if (!is_string($value) || !preg_match('/[\xF0-\xF4]/', $value)) {
+        return $value;
+    }
+    $encoded = preg_replace_callback('/[\x{10000}-\x{10FFFF}]/u', static function ($m) {
+        $b = $m[0];
+        $cp = ((ord($b[0]) & 0x07) << 18) | ((ord($b[1]) & 0x3F) << 12) | ((ord($b[2]) & 0x3F) << 6) | (ord($b[3]) & 0x3F);
+        return '&#x' . dechex($cp) . ';';
+    }, $value);
+    return $encoded === null ? $value : $encoded;
+}
+
+/**
+ * Turn the references written by raplsaich_encode_4byte_chars() back into
+ * characters. Only U+10000–U+10FFFF is decoded, so no HTML-significant
+ * character (< > & " ') can appear from a stored reference.
+ *
+ * @param mixed $value Settings value.
+ * @return mixed
+ */
+function raplsaich_decode_4byte_chars($value) {
+    if (is_array($value)) {
+        return array_map('raplsaich_decode_4byte_chars', $value);
+    }
+    if (!is_string($value) || strpos($value, '&#x') === false) {
+        return $value;
+    }
+    $decoded = preg_replace_callback('/&#x(10[0-9a-f]{4}|[1-9a-f][0-9a-f]{4});/i', static function ($m) {
+        $cp = hexdec($m[1]);
+        return chr(0xF0 | ($cp >> 18)) . chr(0x80 | (($cp >> 12) & 0x3F)) . chr(0x80 | (($cp >> 6) & 0x3F)) . chr(0x80 | ($cp & 0x3F));
+    }, $value);
+    return $decoded === null ? $value : $decoded;
+}
+
+/**
+ * Encode on every write of raplsaich_settings when the column needs it.
+ * pre_update_option covers update_option(), including the writes that remove
+ * the sanitize_option filters; sanitize_option covers add_option() on
+ * activation. Encoding twice is harmless: an encoded value has nothing left
+ * to encode.
+ */
+function raplsaich_encode_settings_for_db($value) {
+    return raplsaich_options_need_4byte_encoding() ? raplsaich_encode_4byte_chars($value) : $value;
+}
+add_filter('pre_update_option_raplsaich_settings', 'raplsaich_encode_settings_for_db', PHP_INT_MAX);
+add_filter('sanitize_option_raplsaich_settings', 'raplsaich_encode_settings_for_db', PHP_INT_MAX);
+
+// Every reader gets the characters back. Decoded on all sites, so a value
+// stored before the table was converted to utf8mb4 still reads correctly.
+add_filter('option_raplsaich_settings', 'raplsaich_decode_4byte_chars');
+
+/*
+ * Note a settings write that the database rejected. wpdb returns false
+ * without telling anyone, so the screen said "saved" while nothing changed.
+ * The flag is set just before the write and cleared once it succeeds; one
+ * left behind means the write failed.
+ */
+add_action('update_option', static function ($option) {
+    if ('raplsaich_settings' === $option) {
+        set_transient('raplsaich_settings_write_failed', 1, DAY_IN_SECONDS);
+    }
+});
+add_action('add_option', static function ($option) {
+    if ('raplsaich_settings' === $option) {
+        set_transient('raplsaich_settings_write_failed', 1, DAY_IN_SECONDS);
+    }
+});
+add_action('update_option_raplsaich_settings', 'raplsaich_clear_settings_write_flag');
+add_action('add_option_raplsaich_settings', 'raplsaich_clear_settings_write_flag');
+function raplsaich_clear_settings_write_flag() {
+    delete_transient('raplsaich_settings_write_failed');
 }

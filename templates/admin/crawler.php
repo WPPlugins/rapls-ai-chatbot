@@ -235,6 +235,23 @@ $post_types = get_post_types(['public' => true], 'objects');
                         </td>
                     </tr>
                     <tr>
+                        <th scope="row"><?php esc_html_e('Links in Answers', 'rapls-ai-chatbot'); ?></th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="raplsaich_settings[remove_unknown_links]" value="1"
+                                    <?php checked(!empty($settings['remove_unknown_links'])); ?>>
+                                <?php esc_html_e('Remove links to pages on this site that do not exist', 'rapls-ai-chatbot'); ?>
+                            </label>
+                            <p class="description"><?php esc_html_e('AI models sometimes make up URLs. When on, every link to this site in an answer is checked against the learned pages and WordPress (posts, pages, media, category and tag archives) before the answer is shown. Links to pages that are not found are removed and only their text is kept. Links to other sites are not changed.', 'rapls-ai-chatbot'); ?></p>
+                            <label style="display: inline-block; margin-top: 10px;">
+                                <input type="checkbox" name="raplsaich_settings[remove_citation_links]" value="1"
+                                    <?php checked(!empty($settings['remove_citation_links'])); ?>>
+                                <?php esc_html_e('Remove page titles added to the end of sentences', 'rapls-ai-chatbot'); ?>
+                            </label>
+                            <p class="description"><?php esc_html_e('Some AI models put the title of a source page, often as a link, right after a sentence, as in "…to cut costs Heating." When on, such a title is removed together with its link: a link to a source page at the end of a sentence, a bracketed source such as "(Source: URL)", or a title in 【】. Links inside a sentence and after a colon are kept. A sentence that ends with a link whose text is exactly a page title, as in "Visit Contact.", also loses that link, so leave this off unless you see the problem.', 'rapls-ai-chatbot'); ?></p>
+                        </td>
+                    </tr>
+                    <tr>
                         <th scope="row"><?php esc_html_e('Excluded Pages', 'rapls-ai-chatbot'); ?></th>
                         <td>
                             <?php
@@ -313,7 +330,7 @@ $post_types = get_post_types(['public' => true], 'objects');
                      existing keys when blank values are submitted. -->
                 <input type="hidden" name="raplsaich_settings[openai_model]" value="<?php echo esc_attr($settings['openai_model'] ?? 'gpt-4o-mini'); ?>">
                 <input type="hidden" name="raplsaich_settings[claude_model]" value="<?php echo esc_attr($settings['claude_model'] ?? 'claude-haiku-4-5-20251001'); ?>">
-                <input type="hidden" name="raplsaich_settings[gemini_model]" value="<?php echo esc_attr($settings['gemini_model'] ?? 'gemini-2.0-flash'); ?>">
+                <input type="hidden" name="raplsaich_settings[gemini_model]" value="<?php echo esc_attr($settings['gemini_model'] ?? 'gemini-3.5-flash-lite'); ?>">
                 <input type="hidden" name="raplsaich_settings[openrouter_model]" value="<?php echo esc_attr($settings['openrouter_model'] ?? 'openrouter/auto'); ?>">
                 <input type="hidden" name="raplsaich_settings[bot_name]" value="<?php echo esc_attr($settings['bot_name'] ?? 'Assistant'); ?>">
                 <input type="hidden" name="raplsaich_settings[bot_avatar]" value="<?php echo esc_attr($settings['bot_avatar'] ?? '🤖'); ?>">
@@ -379,6 +396,7 @@ $post_types = get_post_types(['public' => true], 'objects');
                         </tr>
                     </thead>
                     <tbody id="indexed-list-body">
+                        <?php raplsaich_db_datetimes_to_timestamps(array_column((array) $indexed_list, 'indexed_at')); ?>
                         <?php foreach ($indexed_list as $item): ?>
                             <tr data-post-id="<?php echo esc_attr($item['post_id']); ?>">
                                 <td>
@@ -397,7 +415,7 @@ $post_types = get_post_types(['public' => true], 'objects');
                                         <?php echo esc_html(mb_strlen($item['url']) > 50 ? mb_substr($item['url'], 0, 50) . '...' : $item['url']); ?>
                                     </a>
                                 </td>
-                                <td><?php echo esc_html(mysql2date('Y/m/d H:i', $item['indexed_at'])); ?></td>
+                                <td><?php echo esc_html(raplsaich_format_db_datetime($item['indexed_at'])); ?></td>
                                 <td style="white-space: nowrap;">
                                     <button type="button" class="button button-small raplsaich-delete-index" data-post-id="<?php echo esc_attr($item['post_id']); ?>" data-index-id="<?php echo esc_attr($item['id']); ?>" title="<?php esc_attr_e('Delete', 'rapls-ai-chatbot'); ?>">
                                         🗑️
@@ -431,5 +449,9 @@ wp_localize_script("raplsaich-admin-crawler", "raplsaichCrawler", [
     "removeExcl" => __("Remove exclusion", "rapls-ai-chatbot"),
     /* translators: %d: number of knowledge entries that could not be embedded */
     "embedFailedNotice" => __("Done, but %d entry could not be embedded. See the Knowledge Base list for the reason.", "rapls-ai-chatbot"),
+    /* translators: %d: seconds until the next try */
+    "embedRateLimited" => __("The embedding provider's rate limit was reached. Continuing in %d seconds...", "rapls-ai-chatbot"),
+    /* translators: %d: number of items still without embeddings */
+    "embedContinueBackground" => __("Items still without embeddings: %d. They will be retried in the background over the next few minutes.", "rapls-ai-chatbot"),
 ]);
 ?>

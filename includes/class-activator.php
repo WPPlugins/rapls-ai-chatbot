@@ -745,7 +745,7 @@ class RAPLSAICH_Activator {
             'claude_api_key'  => '',
             'claude_model'    => 'claude-haiku-4-5-20251001',
             'gemini_api_key'  => '',
-            'gemini_model'    => 'gemini-2.0-flash',
+            'gemini_model'    => 'gemini-3.5-flash-lite',
 
             // Chatbot settings
             'bot_name'        => 'Assistant',
@@ -786,6 +786,7 @@ class RAPLSAICH_Activator {
             'badge_show_on_posts'    => true,
             'badge_show_on_pages'    => true,
             'badge_show_on_archives' => true,
+            'badge_show_on_other'    => true,
             'excluded_pages'  => [],
 
             // History settings
